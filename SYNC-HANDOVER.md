@@ -169,6 +169,28 @@ Detail lengkap: `AUDIT-SYNC-REPORT.md`
 
 ---
 
+## 🧹 Update 2026-12-05 — Data Awal Bersih, Hapus Akun & Tema Baru
+
+Satu gelombang kerja tambahan (perancangan: `REDESIGN-DESIGN.md`,
+audit: `AUDIT-REDESIGN-REPORT.md`):
+
+| Perubahan | Detail |
+|---|---|
+| **Data awal bersih** | Aplikasi tidak lagi memuat transaksi contoh otomatis. Akun & perangkat baru mulai dari nol. Data contoh hanya diisi lewat tombol **"Isi Data Contoh"**. |
+| **Akun baru selalu kosong** | Saat daftar, state lokal dikosongkan **sebelum** push — jadi data contoh tidak pernah masuk ke akun baru. |
+| **Hapus akun** | Pengaturan → "Hapus Akun & Semua Data", konfirmasi 2 tahap (ketik password). Data cloud + lokal dihapus, akun ditandai `deactivated_at` → login berikutnya ditolak. |
+| **"Hapus Semua Data" diperbaiki** | Sekarang ikut menghapus baris profil di cloud. Sebelumnya push state kosong tidak cukup — merge per-record membuat data lama kembali. |
+| **Tema Midnight** | Palet navy malam (`tailwind.config.js`), sidebar ikon SVG + grup menu, kartu statistik dengan aksen warna, permukaan & bayangan lebih rapi. |
+
+Test: **106** logika inti · **74** sinkronisasi · **55** UI E2E · **21** E2E akun
+(Supabase sungguhan). Lint 0/0.
+
+> ⚠️ **Akun yang dibuat sebelum versi ini masih menyimpan data contoh lama di
+> cloud.** Klik **Pengaturan & Data → Hapus Semua Data** sekali untuk
+> mengosongkannya (sekarang ikut menghapus data di cloud).
+
+---
+
 ## 💡 Yang Tersisa Untuk Kamu (1 langkah)
 
 **Daftar akun kamu sendiri, lalu uji di 2 perangkat.** Semua backend sudah

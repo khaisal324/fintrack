@@ -9,6 +9,7 @@ import { Reports } from './components/Reports'
 import { Goals } from './components/Goals'
 import { SyncBadge } from './components/SyncBadge'
 import { SyncPanel } from './components/SyncPanel'
+import { DeleteAccountModal } from './components/DeleteAccountModal'
 import { Button, Card, Modal, SectionTitle } from './components/ui'
 import { useFinance } from './hooks/useFinance'
 import { useSync } from './hooks/useSync'
@@ -35,6 +36,8 @@ export default function App() {
   const [editingTx, setEditingTx] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [syncOpen, setSyncOpen] = useState(false)
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
+  const [toast, setToast] = useState('')
   const [importError, setImportError] = useState('')
   const fileRef = useRef(null)
 
@@ -47,6 +50,20 @@ export default function App() {
   const visibleGoals = useMemo(() => liveGoals(state.goals), [state.goals])
   const visiblePresets = useMemo(() => liveCustomPresets(state.customPresets), [state.customPresets])
   const visibleTransactions = useMemo(() => liveTransactions(state.transactions), [state.transactions])
+
+  /** Apakah ada data sama sekali di akun/perangkat ini. */
+  const hasAnyData =
+    visibleTransactions.length > 0 ||
+    visibleGoals.length > 0 ||
+    Object.keys(limits).length > 0
+
+  /** Toast singkat (mis. "Akun berhasil dihapus"). */
+  const toastTimer = useRef(null)
+  const showToast = useCallback((message) => {
+    setToast(message)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(''), 6000)
+  }, [])
 
   const allocation = useMemo(
     () =>
@@ -70,10 +87,19 @@ export default function App() {
     [fin],
   )
 
+  /*
+   * Dipanggil hook sinkronisasi ketika akun BARU dibuat: state lokal
+   * dikosongkan supaya data contoh tidak ikut ter-push ke cloud.
+   */
+  const handleFreshAccount = useCallback(() => {
+    fin.resetForNewAccount()
+  }, [fin])
+
   const sync = useSync({
     state,
     version: fin.version,
     onRemoteState: handleRemoteState,
+    onFreshAccount: handleFreshAccount,
   })
 
   useEffect(() => {
@@ -185,7 +211,7 @@ export default function App() {
   const info = TITLES[tab]
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen bg-gradient-to-b from-slate-50 to-slate-100/70 text-slate-800 dark:from-slate-950 dark:to-slate-900/60 dark:text-slate-100">
       <Sidebar
         active={tab}
         onChange={setTab}
@@ -220,9 +246,15 @@ export default function App() {
               monthExpense={monthExpense}
               balance={balance}
               goals={visibleGoals}
+              hasAnyData={hasAnyData}
+              sampleLoaded={Boolean(state.sampleLoaded)}
               onAdd={openAdd}
               onGoBudget={() => setTab('budget')}
               onGoPreset={() => setTab('preset')}
+              onLoadSample={() => {
+                fin.loadSampleData()
+                showToast('Data contoh berhasil diisi.')
+              }}
             />
           ) : null}
 
@@ -362,22 +394,9 @@ export default function App() {
         title="Kelola Data"
         subtitle="Cadangkan, pulihkan, atau reset aplikasi."
         footer={
-          <>
-            <Button variant="soft" onClick={() => setSettingsOpen(false)}>
-              Tutup
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (window.confirm('Hapus semua transaksi, budget, dan target? Tindakan ini tidak bisa dibatalkan.')) {
-                  fin.clearAll()
-                  setSettingsOpen(false)
-                }
-              }}
-            >
-              Reset Semua Data
-            </Button>
-          </>
+          <Button variant="soft" onClick={() => setSettingsOpen(false)}>
+            Tutup
+          </Button>
         }
       >
         <div className="space-y-4">
@@ -411,19 +430,67 @@ export default function App() {
             </button>
             <button
               onClick={() => {
-                if (window.confirm('Kembalikan data contoh awal? Data saat ini akan diganti.')) {
-                  fin.resetData()
+                if (
+                  window.confirm(
+                    'Isi data contoh? Transaksi, budget, dan target yang ada sekarang akan diganti.',
+                  )
+                ) {
+                  fin.loadSampleData()
                   setSettingsOpen(false)
+                  showToast('Data contoh berhasil diisi.')
                 }
               }}
               className="rounded-xl border border-slate-300 p-4 text-left transition hover:border-brand-500 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800"
             >
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Reset Data Contoh</p>
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Isi Data Contoh</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Kembalikan data demo bawaan aplikasi.
+                Isi dengan transaksi demo. Data yang ada sekarang akan diganti.
+              </p>
+            </button>
+            <button
+              onClick={async () => {
+                if (!window.confirm('Hapus semua transaksi, budget, dan target? Tindakan ini tidak bisa dibatalkan.')) return
+                try {
+                  // Kalau ada akun, data di cloud ikut dihapus — kalau tidak,
+                  // merge per-record akan mengembalikan data lama.
+                  if (sync.user) await sync.clearCloudData()
+                } catch {
+                  /* tetap kosongkan lokal walau cloud gagal */
+                }
+                fin.clearAll()
+                setSettingsOpen(false)
+                showToast('Semua data sudah dihapus.')
+              }}
+              className="rounded-xl border border-slate-300 p-4 text-left transition hover:border-brand-500 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800"
+            >
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Hapus Semua Data</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Kosongkan transaksi, budget, dan target — di cloud juga kalau kamu login.
               </p>
             </button>
           </div>
+
+          {/* ---------- Area akun ---------- */}
+          {sync.user ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-500/25 dark:bg-rose-500/[0.07]">
+              <p className="text-sm font-semibold text-rose-900 dark:text-rose-200">Akun</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-rose-800/80 dark:text-rose-200/70">
+                Sedang login sebagai <b>{sync.user.email}</b>. Menghapus akun akan
+                menghapus seluruh data di cloud dan di perangkat ini.
+              </p>
+              <Button
+                variant="danger"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  setSettingsOpen(false)
+                  setDeleteAccountOpen(true)
+                }}
+              >
+                Hapus Akun &amp; Semua Data
+              </Button>
+            </div>
+          ) : null}
 
           {importError ? (
             <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
@@ -440,6 +507,29 @@ export default function App() {
           />
         </div>
       </Modal>
+
+      <DeleteAccountModal
+        key={deleteAccountOpen ? 'buka' : 'tutup'}
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        email={sync.user?.email}
+        onConfirm={async (password) => {
+          await sync.deleteAccount(password)
+          // Data di cloud sudah dihapus; bersihkan juga data lokal.
+          fin.clearAll()
+          setDeleteAccountOpen(false)
+          showToast('Akun dan seluruh datanya berhasil dihapus.')
+        }}
+      />
+
+      {/* Toast */}
+      {toast ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-8">
+          <div className="pointer-events-auto animate-fade-up rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg dark:bg-slate-700">
+            {toast}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

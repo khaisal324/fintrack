@@ -1,7 +1,7 @@
 export function Card({ className = '', children, ...props }) {
   return (
     <div
-      className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700/70 dark:bg-slate-800/60 dark:shadow-none ${className}`}
+      className={`rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_-20px_rgba(15,23,42,0.25)] dark:border-slate-700/70 dark:bg-slate-800/60 dark:shadow-none ${className}`}
       {...props}
     >
       {children}
@@ -19,9 +19,11 @@ export function SectionTitle({ icon, title, subtitle, action }) {
           </span>
         ) : null}
         <div>
-          <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
+          <h3 className="text-[15px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">
+            {title}
+          </h3>
           {subtitle ? (
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{subtitle}</p>
           ) : null}
         </div>
       </div>
@@ -39,6 +41,18 @@ const BTN_VARIANTS = {
   danger: 'bg-rose-600 text-white hover:bg-rose-700',
   ghost:
     'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60',
+  /*
+   * Untuk dipakai di atas latar gradien brand.
+   * PENTING: jangan menulis `bg-white text-brand-700` lewat className —
+   * utility `text-white` pada variant primary berada SESUDAH `text-brand-700`
+   * di stylesheet Tailwind, sehingga teksnya jadi putih di atas putih.
+   * Karena itu warna teks & latar dikunci dalam satu variant.
+   */
+  inverse: 'bg-white text-brand-700 shadow-sm hover:bg-white/90',
+  ghostLight: 'border border-white/30 bg-white/10 text-white hover:bg-white/20',
+  /* Tombol gambar-gambar "berbahaya" yang tetap ringan (tanpa latar merahsolid). */
+  dangerGhost:
+    'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15',
 }
 
 export function Button({
@@ -65,24 +79,63 @@ export function Button({
   )
 }
 
+/**
+ * Kartu statistik.
+ *
+ * Setiap nada punya warna nilai + warna lencana ikon supaya Dashboard
+ * cepat dibaca: saldo (brand), pemasukan (hijau), pengeluaran (merah).
+ */
 export function StatCard({ label, value, sub, tone = 'default', icon }) {
   const tones = {
-    default: 'text-slate-800 dark:text-slate-100',
-    income: 'text-emerald-600 dark:text-emerald-400',
-    expense: 'text-rose-600 dark:text-rose-400',
-    brand: 'text-brand-600 dark:text-brand-400',
-    amber: 'text-amber-600 dark:text-amber-400',
+    default: {
+      value: 'text-slate-800 dark:text-slate-100',
+      chip: 'bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-300',
+      accent: 'bg-slate-300 dark:bg-slate-600',
+    },
+    income: {
+      value: 'text-emerald-600 dark:text-emerald-400',
+      chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+      accent: 'bg-emerald-500',
+    },
+    expense: {
+      value: 'text-rose-600 dark:text-rose-400',
+      chip: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400',
+      accent: 'bg-rose-500',
+    },
+    brand: {
+      value: 'text-brand-700 dark:text-brand-300',
+      chip: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+      accent: 'bg-brand-600',
+    },
+    amber: {
+      value: 'text-amber-600 dark:text-amber-400',
+      chip: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+      accent: 'bg-amber-500',
+    },
   }
+  const t = tones[tone] ?? tones.default
+
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <Card className="relative overflow-hidden p-4 sm:p-5">
+      {/* garis aksen tipis di sisi atas kartu */}
+      <span className={`absolute inset-x-0 top-0 h-0.5 ${t.accent} opacity-70`} aria-hidden="true" />
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           {label}
         </p>
-        {icon ? <span className="text-lg">{icon}</span> : null}
+        {icon ? (
+          <span
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm ${t.chip}`}
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        ) : null}
       </div>
-      <p className={`mt-2 text-xl font-bold tracking-tight ${tones[tone]}`}>{value}</p>
-      {sub ? <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sub}</p> : null}
+      <p className={`mt-2.5 text-2xl font-bold tracking-tight tabular-nums ${t.value}`}>{value}</p>
+      {sub ? (
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{sub}</p>
+      ) : null}
     </Card>
   )
 }

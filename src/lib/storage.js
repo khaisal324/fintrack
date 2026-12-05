@@ -46,6 +46,6 @@ export function importJSON(text) {
   if (!Array.isArray(parsed.transactions)) throw new Error('Data transaksi tidak ditemukan pada JSON.')
   return {
     ...normalizeShape(parsed),
-    seeded: true,
+    sampleLoaded: false,
   }
 }

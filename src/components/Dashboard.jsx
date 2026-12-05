@@ -9,9 +9,12 @@ export function Dashboard({
   monthExpense,
   balance,
   goals,
+  hasAnyData,
+  sampleLoaded,
   onAdd,
   onGoBudget,
   onGoPreset,
+  onLoadSample,
 }) {
   const groups = allocation.groups
   const overCats = allocation.categories.filter((c) => c.over)
@@ -21,6 +24,57 @@ export function Dashboard({
 
   return (
     <div className="space-y-5">
+      {hasAnyData ? null : (
+        /* ---------- Kosong: akun & perangkat baru mulai bersih ---------- */
+        <Card className="relative overflow-hidden border-brand-200/70 bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-[0_18px_44px_-28px_rgba(44,71,136,0.95)] sm:p-8">
+          <div
+            className="pointer-events-none absolute -right-10 -top-12 h-48 w-48 rounded-full bg-white/10"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-white/[0.07]"
+            aria-hidden="true"
+          />
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+            Mulai dari nol
+          </p>
+          <h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+            Semua bersih, belum ada transaksi
+          </h2>
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/80">
+            Catat pemasukan pertama kamu, atau isi data contoh kalau mau melihat
+            cara kerja aplikasi dengan data yang sudah terisi.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <Button size="sm" variant="inverse" onClick={onAdd}>
+              + Catat Transaksi Pertama
+            </Button>
+            {onLoadSample ? (
+              <Button size="sm" variant="ghostLight" onClick={onLoadSample}>
+                Isi Data Contoh
+              </Button>
+            ) : null}
+          </div>
+        </Card>
+      )}
+
+      {sampleLoaded ? (
+        <Card className="flex items-start gap-3 border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <span className="mt-0.5 text-base leading-none" aria-hidden="true">
+            {'\u{26A0}\uFE0F'}
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              Ini masih data contoh
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-200/70">
+              Hapus kapan saja lewat <b>Pengaturan &amp; Data → Hapus Semua Data</b>, lalu mulai
+              mencatat transaksimu sendiri.
+            </p>
+          </div>
+        </Card>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Saldo Bulan Ini"
@@ -82,7 +136,7 @@ export function Dashboard({
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="p-4 sm:p-5 lg:col-span-2">
+        <Card className="self-start p-4 sm:p-5 lg:col-span-2">
           <SectionTitle
             icon={'\u{1F4CB}'}
             title="Alokasi Budget per Pos"
@@ -198,11 +252,7 @@ export function Dashboard({
               <p className="mt-1 text-xs text-white/80">
                 Mulai catat pemasukan pertamamu agar alokasi budget langsung terhitung.
               </p>
-              <Button
-                size="sm"
-                className="mt-3 bg-white text-brand-700 hover:bg-white/90"
-                onClick={onAdd}
-              >
+              <Button size="sm" variant="inverse" className="mt-3" onClick={onAdd}>
                 + Tambah Transaksi
               </Button>
             </Card>

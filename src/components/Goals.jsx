@@ -159,12 +159,7 @@ export function Goals({ goals, onAdd, onUpdate, onDelete }) {
                     <Button size="sm" variant="soft" onClick={() => openEdit(g)}>
                       Edit
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onDelete(g.id)}
-                      className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15"
-                    >
+                    <Button size="sm" variant="dangerGhost" onClick={() => onDelete(g.id)}>
                       Hapus
                     </Button>
                   </div>

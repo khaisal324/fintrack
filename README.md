@@ -13,6 +13,8 @@ bawaan. Dibangun dengan React 19 + Vite + Tailwind CSS + Recharts.
 
 ![Dashboard FinTrack](screenshots/dashboard.png)
 
+![Dashboard FinTrack saat masih kosong](screenshots/kosong.png)
+
 ---
 
 ## 🚀 Menjalankan Aplikasi
@@ -39,10 +41,11 @@ Perintah lain:
 | `npm run build` | Build produksi ke folder `dist/` |
 | `npm run preview` | Menjalankan hasil build produksi |
 | `npm run lint` | Linter (oxlint) |
-| `npm test` | 90 pemeriksaan logika inti + 40 pemeriksaan sinkronisasi |
-| `npm run test:logic` | 90 pemeriksaan logika inti (budget, preset, format) |
-| `npm run test:sync` | 40 pemeriksaan merge & resolusi konflik |
-| `npm run test:ui` | 40 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
+| `npm test` | 106 pemeriksaan logika inti + 74 pemeriksaan sinkronisasi |
+| `npm run test:logic` | 106 pemeriksaan logika inti (budget, preset, format, data awal) |
+| `npm run test:sync` | 74 pemeriksaan merge, resolusi konflik, & akun baru |
+| `npm run test:ui` | 55 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
+| `node scripts/account-e2e.mjs` | 21 pemeriksaan E2E akun sungguhan (butuh kredensial Supabase) |
 
 > Data disimpan di **LocalStorage** browser — tidak ada server, tidak ada akun.
 > Gunakan **Export JSON** secara berkala sebagai cadangan.
@@ -98,6 +101,41 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 > 🔐 **Keamanan:** yang dipakai adalah **publishable** / **anon public** key — aman untuk
 > app publik karena **Row Level Security** membatasi akses ke baris milik user sendiri.
 > **Jangan pernah** menaruh `secret` / `service_role` key di frontend.
+
+---
+
+## 🧹 Data Awal Bersih & Manajemen Akun
+
+### Aplikasi selalu mulai bersih
+
+FinTrack **tidak pernah** memuat transaksi contoh secara otomatis. Instal baru
+(atau akun baru) langsung menampilkan dashboard kosong dengan panel
+**"Mulai dari nol"** — supaya data yang kamu lihat benar-benar data kamu.
+
+Butuh data demo untuk bereksperimen? Klik **"Isi Data Contoh"** (di dashboard
+kosong atau di **Pengaturan & Data**). Selama masih data contoh, muncul
+peringatan kuning di dashboard.
+
+> Akun yang sudah dibuat **sebelum** versi ini masih menyimpan data contoh lama
+> di cloud. Klik **Pengaturan & Data → Hapus Semua Data** untuk mengosongkannya
+> (sekarang ikut menghapus data di cloud, bukan hanya di perangkat).
+
+### Menghapus akun
+
+**Pengaturan & Data → Hapus Akun & Semua Data**, lalu:
+
+1. **Tahap 1** — aplikasi menjelaskan 3 konsekuensi (data cloud, data lokal,
+   akun dinonaktifkan).
+2. **Tahap 2** — ketik **password akun** untuk konfirmasi. Password salah akan
+   ditolak dan tidak ada yang terhapus.
+
+Setelah berhasil: data di cloud dihapus, data di perangkat ini dihapus, akun
+ditandai `deactivated_at` sehingga **login berikutnya ditolak**. Kamu bisa
+mendaftar ulang dengan email yang sama untuk mulai dari nol.
+
+> ⚠️ Baris akun di Supabase (`auth.users`) masih ada — menghapusnya sepenuhnya
+> butuh service-role key yang memang tidak boleh ada di browser. Sisa akun bisa
+> kamu hapus sendiri dari **Supabase Dashboard → Authentication → Users → Delete**.
 
 ---
 

@@ -36,10 +36,67 @@ const navBtn = (name) => page.locator('aside nav button').filter({ hasText: name
 await page.goto(URL, { waitUntil: 'networkidle' })
 await page.waitForTimeout(800)
 
+console.log('\n=== 0. Install baru mulai BERSIH ===')
+/* App tidak boleh memuat data contoh secara otomatis anymore. */
+const freshState = await page.evaluate(() => {
+  const raw = localStorage.getItem('ft_state_v1')
+  if (!raw) return { missing: true }
+  const s = JSON.parse(raw)
+  return {
+    missing: false,
+    tx: s.transactions?.length ?? -1,
+    goals: s.goals?.length ?? -1,
+    budgets: Object.keys(s.budgets ?? {}).length,
+    sampleLoaded: s.sampleLoaded,
+  }
+})
+check('state awal tersimpan di localStorage', !freshState.missing)
+check(
+  'install baru tanpa transaksi (bersih)',
+  freshState.tx === 0 && freshState.goals === 0 && freshState.budgets === 0,
+  JSON.stringify(freshState),
+)
+check('data contoh tidak dimuat otomatis', freshState.sampleLoaded !== true)
+check(
+  'panel welcome "Mulai dari nol" tampil',
+  (await page.locator('text=Mulai dari nol').count()) > 0,
+)
+check(
+  'tombol "Isi Data Contoh" tersedia di dashboard kosong',
+  (await page.locator('button:has-text("Isi Data Contoh")').count()) > 0,
+)
+check(
+  'kartu statistik tetap tampil dengan nilai nol',
+  (await page.locator('text=Saldo Bulan Ini').count()) > 0,
+)
+
+console.log('\n=== 0b. Isi Data Contoh (manual) ===')
+await page.locator('button:has-text("Isi Data Contoh")').first().click()
+await page.waitForTimeout(700)
+const filledState = await page.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('ft_state_v1') || '{}')
+  return { tx: s.transactions?.length ?? 0, sampleLoaded: s.sampleLoaded }
+})
+check('data contoh terisi setelah klik tombol', filledState.tx > 0, `tx=${filledState.tx}`)
+check('ditandai sebagai data contoh', filledState.sampleLoaded === true)
+check(
+  'peringatan "Ini masih data contoh" tampil',
+  (await page.locator('text=Ini masih data contoh').count()) > 0,
+)
+
 console.log('\n=== 1. Render awal ===')
 check('judul halaman benar', (await page.title()).includes('FinTrack'))
 check('kartu statistik tampil', (await page.locator('text=Saldo Bulan Ini').count()) > 0)
 check('nama preset aktif tampil', (await page.locator('text=Preset Aktif').count()) > 0)
+check(
+  'sidebar punya grup menu',
+  (await page.locator('aside nav').filter({ hasText: 'Perencanaan' }).count()) > 0,
+)
+check(
+  'sidebar memakai ikon SVG',
+  (await page.locator('aside nav button svg').count()) >= 6,
+  `svg=${await page.locator('aside nav button svg').count()}`,
+)
 
 console.log('\n=== 2. Navigasi tab ===')
 const tabs = [
@@ -181,6 +238,28 @@ check('tombol sinkronisasi ada di sidebar', (await sidebarSync.count()) > 0)
 await sidebarSync.click()
 await page.waitForTimeout(450)
 check('panel terbuka dari sidebar', (await page.locator('text=Sinkronisasi Lintas Perangkat').count()) > 0)
+await page.locator('button[aria-label="Tutup"]').first().click()
+await page.waitForTimeout(300)
+
+console.log('\n=== 13b. Pengaturan & Data ===')
+await page.locator('button:has-text("Kelola Data")').first().click()
+await page.waitForTimeout(450)
+check(
+  'modal Kelola Data terbuka',
+  (await page.locator('text=Kelola Data').count()) > 0,
+)
+check(
+  'tombol "Isi Data Contoh" ada di pengaturan',
+  (await page.locator('button:has-text("Isi Data Contoh")').count()) > 0,
+)
+check(
+  'tombol "Hapus Semua Data" ada di pengaturan',
+  (await page.locator('button:has-text("Hapus Semua Data")').count()) > 0,
+)
+check(
+  'tombol export CSV tetap ada',
+  (await page.locator('button:has-text("Export CSV")').count()) > 0,
+)
 await page.locator('button[aria-label="Tutup"]').first().click()
 await page.waitForTimeout(300)
 

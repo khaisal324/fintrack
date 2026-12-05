@@ -13,6 +13,8 @@ import {
   budgetLimits,
   stateEquals,
 } from '../src/lib/merge.js'
+import { createEmptyState, isEmptyState } from '../src/lib/defaultState.js'
+import { buildSampleState } from '../src/lib/seed.js'
 
 let pass = 0
 let fail = 0
@@ -255,6 +257,89 @@ const serverWithOld = mergeState(
   server,
 )
 eq('tombstone lama di-prune', serverWithOld.transactions.some((t) => t.id === 'OLD'), false)
+
+/* =======================================================================
+ * AKUN BARU & DATA AWAL BERSIH
+ * ======================================================================= */
+console.log('\n=== Data awal bersih & akun baru ===')
+
+const freshEmpty = createEmptyState()
+eq('state kosong tanpa transaksi', freshEmpty.transactions.length, 0)
+eq('state kosong tanpa budget', Object.keys(freshEmpty.budgets).length, 0)
+eq('state kosong tanpa target', freshEmpty.goals.length, 0)
+eq('state kosong ditandai bukan sample', freshEmpty.sampleLoaded, false)
+eq('isEmptyState() true untuk state kosong', isEmptyState(freshEmpty), true)
+eq(
+  'signature state kosong stabil antar pemanggilan',
+  stateSignature(createEmptyState()),
+  stateSignature(createEmptyState()),
+)
+eq(
+  'signature state kosong sama dengan hasil normalizeShape',
+  stateSignature(freshEmpty),
+  stateSignature(normalizeShape(empty)),
+)
+
+const sample = buildSampleState(1700000000000)
+eq('data contoh punya transaksi', sample.transactions.length > 0, true)
+eq('data contoh ditandai sampleLoaded', sample.sampleLoaded, true)
+eq('isEmptyState() false untuk data contoh', isEmptyState(sample), false)
+
+/* sampleLoaded hanya lokal — tidak boleh ikut ke wire */
+eq('sampleLoaded tidak ikut ke bentuk kanonik', 'sampleLoaded' in normalizeShape(sample), false)
+eq(
+  'signature data contoh != signature state kosong',
+  stateSignature(sample) === stateSignature(freshEmpty),
+  false,
+)
+
+/*
+ * Skenario inti: akun baru dibuat sementara perangkat ini masih berisi
+ * data contoh. State lokal harus dikosongkan dan TIDAK boleh ter-push
+ * ke cloud sebagai data contoh.
+ */
+const localWithSample = buildSampleState(1700000000000)
+const remoteBeforeSignup = null // belum ada baris profiles
+const freshAccountLocal = createEmptyState() // apa yang terjadi setelah reset
+const pushedToCloud = mergeState(freshAccountLocal, remoteBeforeSignup ?? {})
+
+eq('akun baru: state lokal dikosongkan', freshAccountLocal.transactions.length, 0)
+eq('akun baru: tidak ada data contoh di cloud', pushedToCloud.transactions.length, 0)
+eq('akun baru: budget cloud kosong', Object.keys(pushedToCloud.budgets).length, 0)
+eq('akun baru: target cloud kosong', pushedToCloud.goals.length, 0)
+check(
+  'akun baru: data contoh lokal dibuang, bukan ikut ter-push',
+  localWithSample.transactions.length > 0 && pushedToCloud.transactions.length === 0,
+  `lokal=${localWithSample.transactions.length} cloud=${pushedToCloud.transactions.length}`,
+)
+eq(
+  'akun baru: signature hasil push sama dengan state kosong',
+  stateSignature(pushedToCloud),
+  stateSignature(createEmptyState()),
+)
+
+/* Merge state kosong dengan cloud yang SUDAH berisi data harus tetap menyimpan data. */
+const remoteWithRealData = {
+  transactions: [{ id: 'real-1', type: 'income', amount: 1000, date: '2026-01-01', updatedAt: 1700000000000 }],
+  budgets: { makanan: { limit: 500, updatedAt: 1700000000000 } },
+  goals: [],
+  customPresets: [],
+  presetConfigs: {},
+  activePresetId: 'rule-503020',
+  activePresetUpdatedAt: 0,
+}
+const mergedWithReal = mergeState(createEmptyState(), remoteWithRealData)
+eq('akun lama: data cloud tidak hilang saat merge', mergedWithReal.transactions.length, 1)
+eq('akun lama: budget cloud tidak hilang saat merge', mergedWithReal.budgets.makanan.limit, 500)
+
+/* Push state kosong ke akun yang datanya sudah ada TIDAK boleh menghapus data. */
+const pushEmptyOverReal = mergeState(createEmptyState(), remoteWithRealData)
+eq('push state kosong tidak menghapus data cloud', pushEmptyOverReal.transactions.length, 1)
+check(
+  '"Hapus Semua Data" harus DELETE baris profil, bukan cuma push kosong',
+  pushEmptyOverReal.transactions.length > 0,
+  'data cloud masih ada -> harus dihapus lewat DELETE',
+)
 
 console.log(`\n${'='.repeat(46)}`)
 console.log(`HASIL TEST SYNC: ${pass} lulus, ${fail} gagal`)

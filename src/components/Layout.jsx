@@ -1,59 +1,200 @@
 import { Button } from './ui'
 
-const NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: '\u{1F4CA}' },
-  { id: 'transaksi', label: 'Transaksi', icon: '\u{1F4B3}' },
-  { id: 'preset', label: 'Preset Budget', icon: '\u{1F3AF}' },
-  { id: 'budget', label: 'Budget Kategori', icon: '\u{1F4B8}' },
-  { id: 'laporan', label: 'Laporan', icon: '\u{1F4C8}' },
-  { id: 'target', label: 'Target Tabungan', icon: '\u{1F3AF}' },
+/* ------------------------------- Ikon SVG ------------------------------- */
+
+const ICON = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="7" height="9" rx="1.5" />
+      <rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" />
+      <rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </>
+  ),
+  transaksi: (
+    <>
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5.5A2.5 2.5 0 0 1 3 16.5Z" />
+      <path d="M3 10h18" />
+      <path d="M7 15h4" />
+    </>
+  ),
+  preset: (
+    <>
+      <path d="M4 6h10" />
+      <path d="M18 6h2" />
+      <circle cx="16" cy="6" r="2" />
+      <path d="M4 12h4" />
+      <path d="M12 12h8" />
+      <circle cx="10" cy="12" r="2" />
+      <path d="M4 18h12" />
+      <circle cx="18" cy="18" r="2" />
+    </>
+  ),
+  budget: (
+    <>
+      <path d="M3 9a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" />
+      <path d="M3 10h18" />
+      <path d="M15 5v4" />
+    </>
+  ),
+  laporan: (
+    <>
+      <path d="M4 20V10" />
+      <path d="M10 20V4" />
+      <path d="M16 20v-7" />
+      <path d="M22 20H2" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  sinkron: (
+    <>
+      <path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-8.5-6" />
+      <path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 8.5 6" />
+      <path d="M20 3v5h-5" />
+      <path d="M4 21v-5h5" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H18a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" />
+      <path d="M3 9h15" />
+      <path d="M17 13.5h.01" />
+    </>
+  ),
+}
+
+function NavIcon({ name, className = '' }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {ICON[name]}
+    </svg>
+  )
+}
+
+/* --------------------------- Struktur navigasi -------------------------- */
+
+const NAV_GROUPS = [
+  {
+    label: 'Utama',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+      { id: 'transaksi', label: 'Transaksi', icon: 'transaksi' },
+    ],
+  },
+  {
+    label: 'Perencanaan',
+    items: [
+      { id: 'preset', label: 'Preset Budget', icon: 'preset' },
+      { id: 'budget', label: 'Budget Kategori', icon: 'budget' },
+      { id: 'target', label: 'Target Tabungan', icon: 'target' },
+    ],
+  },
+  {
+    label: 'Analitik',
+    items: [{ id: 'laporan', label: 'Laporan', icon: 'laporan' }],
+  },
 ]
+
+const NAV_FLAT = NAV_GROUPS.flatMap((g) => g.items)
 
 export function Sidebar({ active, onChange, activePreset, onOpenSync }) {
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white/80 p-4 dark:border-slate-700/70 dark:bg-slate-900/50 lg:flex">
-      <div className="mb-6 flex items-center gap-2.5 px-1">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-lg text-white">
-          {'\u{1F4B0}'}
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white/70 p-4 backdrop-blur-sm dark:border-slate-700/70 dark:bg-slate-900/40 lg:flex">
+      {/* Brand */}
+      <div className="mb-7 flex items-center gap-3 px-1">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-[0_6px_16px_-8px_rgba(44,71,136,0.9)]">
+          <NavIcon name="wallet" className="h-5 w-5" />
         </span>
         <div>
-          <p className="text-sm font-bold leading-tight text-slate-800 dark:text-white">FinTrack</p>
+          <p className="text-[15px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
+            FinTrack
+          </p>
           <p className="text-[11px] leading-tight text-slate-500 dark:text-slate-400">
             Pengelola Uang Cerdas
           </p>
         </div>
       </div>
 
-      <nav className="flex flex-col gap-1">
-        {NAV.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onChange(item.id)}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition ${
-              active === item.id
-                ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
-          >
-            <span className="text-base">{item.icon}</span>
-            {item.label}
-          </button>
+      {/* Menu */}
+      <nav className="flex flex-col gap-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+              {group.label}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {group.items.map((item) => {
+                const isActive = active === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onChange(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`group relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-medium transition ${
+                      isActive
+                        ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+                        : 'text-slate-600 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {isActive ? (
+                      <span
+                        className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand-600 dark:bg-brand-400"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <NavIcon
+                      name={item.icon}
+                      className={`h-[18px] w-[18px] shrink-0 transition ${
+                        isActive
+                          ? 'text-brand-600 dark:text-brand-300'
+                          : 'text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300'
+                      }`}
+                    />
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         ))}
       </nav>
 
+      {/* Preset aktif + sinkronisasi */}
       <div className="mt-auto space-y-3">
-        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-700 p-4 text-white">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white shadow-[0_10px_30px_-18px_rgba(44,71,136,0.95)]">
+          <div
+            className="pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full bg-white/10"
+            aria-hidden="true"
+          />
+          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/70">
             Preset Aktif
           </p>
-          <p className="mt-1 text-sm font-bold leading-tight">{activePreset?.name}</p>
-          <p className="mt-1 text-[11px] leading-snug text-white/80">{activePreset?.tagline}</p>
+          <p className="mt-1.5 text-sm font-bold leading-tight">{activePreset?.name}</p>
+          <p className="mt-1 text-[11px] leading-snug text-white/75">{activePreset?.tagline}</p>
         </div>
         <button
           onClick={onOpenSync}
-          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-left text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="flex w-full items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-left text-xs font-medium text-slate-600 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-brand-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
-          <span className="text-base">{'\u{1F504}'}</span> Sinkronisasi
+          <NavIcon name="sinkron" className="h-4 w-4 text-slate-400" />
+          Sinkronisasi
         </button>
       </div>
     </aside>
@@ -63,20 +204,21 @@ export function Sidebar({ active, onChange, activePreset, onOpenSync }) {
 export function MobileNav({ active, onChange }) {
   return (
     <nav className="sticky bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden dark:border-slate-700 dark:bg-slate-900/95">
-      {NAV.slice(0, 5).map((item) => (
-        <button
-          key={item.id}
-          onClick={() => onChange(item.id)}
-          className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ${
-            active === item.id
-              ? 'text-brand-600 dark:text-brand-400'
-              : 'text-slate-500 dark:text-slate-400'
-          }`}
-        >
-          <span className="text-lg leading-none">{item.icon}</span>
-          {item.label.split(' ')[0]}
-        </button>
-      ))}
+      {NAV_FLAT.slice(0, 5).map((item) => {
+        const isActive = active === item.id
+        return (
+          <button
+            key={item.id}
+            onClick={() => onChange(item.id)}
+            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition ${
+              isActive ? 'text-brand-600 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            <NavIcon name={item.icon} className="h-[18px] w-[18px]" />
+            {item.label.split(' ')[0]}
+          </button>
+        )
+      })}
     </nav>
   )
 }

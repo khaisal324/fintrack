@@ -8,9 +8,16 @@ import {
   signUp,
   subscribeToProfile,
   ping,
+  fetchRemote,
+  isDeactivated,
+  markDeactivated,
+  deleteRemoteProfile,
+  verifyPassword,
+  SyncError,
 } from '../lib/sync'
 import { isSupabaseConfigured, friendlyAuthError } from '../lib/supabase'
 import { stateEquals, stateSignature } from '../lib/merge'
+import { createEmptyState } from '../lib/defaultState'
 
 export const SYNC_STATUS = {
   NOT_CONFIGURED: 'not_configured',
@@ -39,7 +46,7 @@ const HEARTBEAT_MS = 24 * 60 * 60 * 1000
  * setiap render, effect push akan terus reset timer dan memicu push
  * berulang tanpa henti (infinite loop ke server).
  */
-export function useSync({ state, version, onRemoteState }) {
+export function useSync({ state, version, onRemoteState, onFreshAccount }) {
   const [status, setStatus] = useState(
     isSupabaseConfigured ? SYNC_STATUS.SIGNED_OUT : SYNC_STATUS.NOT_CONFIGURED,
   )
@@ -50,6 +57,7 @@ export function useSync({ state, version, onRemoteState }) {
   const userRef = useRef(null)
   const stateRef = useRef(state)
   const onRemoteRef = useRef(onRemoteState)
+  const onFreshAccountRef = useRef(onFreshAccount)
   const pushTimer = useRef(null)
   const inFlight = useRef(false)
   const dirty = useRef(false)
@@ -64,6 +72,10 @@ export function useSync({ state, version, onRemoteState }) {
   useEffect(() => {
     onRemoteRef.current = onRemoteState
   }, [onRemoteState])
+
+  useEffect(() => {
+    onFreshAccountRef.current = onFreshAccount
+  }, [onFreshAccount])
 
   useEffect(() => {
     mounted.current = true
@@ -224,8 +236,25 @@ export function useSync({ state, version, onRemoteState }) {
   const login = useCallback(
     async (email, password) => {
       const data = await signIn(email, password)
-      userRef.current = data?.user ?? null
-      setUser(data?.user ?? null)
+      const u = data?.user ?? null
+
+      // Akun yang sudah dinonaktifkan (soft-delete) tidak boleh dipakai lagi.
+      if (isDeactivated(u)) {
+        try {
+          await signOut()
+        } catch {
+          /* abaikan */
+        }
+        userRef.current = null
+        setUser(null)
+        safeSetStatus(SYNC_STATUS.SIGNED_OUT)
+        throw new SyncError(
+          'Akun ini sudah dinonaktifkan. Daftar ulang dengan email yang sama untuk mulai dari nol.',
+        )
+      }
+
+      userRef.current = u
+      setUser(u)
       safeSetStatus(SYNC_STATUS.SYNCED)
       lastPushedRef.current = null
       await runSync('both')
@@ -238,15 +267,86 @@ export function useSync({ state, version, onRemoteState }) {
     async (email, password) => {
       const data = await signUp(email, password)
       if (data?.session) {
-        userRef.current = data.user
-        setUser(data.user)
+        const u = data.user
+        userRef.current = u
+        setUser(u)
         safeSetStatus(SYNC_STATUS.SYNCED)
         lastPushedRef.current = null
+
+        /*
+         * Akun BARU (belum ada baris `profiles` di cloud) → state lokal
+         * dikosongkan. Tanpa ini, data contoh (atau data lama di perangkat)
+         * ikut ter-push ke akun baru. Ini yang membuat "akun baru selalu
+         * mulai bersih" benar-benar berlaku.
+         */
+        const remote = await fetchRemote(u.id)
+        if (!remote) {
+          const empty = createEmptyState()
+          onFreshAccountRef.current?.()
+          // Ref diperbarui langsung: push terjadwal (debounce) tidak boleh
+          // membawa state lama.
+          stateRef.current = empty
+          // PENTING: signature baru dicatat SETELAH push berhasil. Kalau
+          // dicatat lebih dulu dan push gagal (mis. offline), signature ini
+          // akan memblokir semua percobaan push berikutnya.
+          await pushState(empty, u.id)
+          lastPushedRef.current = stateSignature(empty)
+          return data
+        }
+
         await runSync('both')
       }
       return data
     },
     [runSync, safeSetStatus],
+  )
+
+  /**
+   * Kosongkan data di cloud (baris profil dihapus seluruhnya).
+   *
+   * PENTING: push state kosong saja TIDAK cukup — merge bersifat per-record,
+   * jadi record yang hanya ada di cloud tetap menang dan data lama muncul
+   * kembali. Karena itu baris profilnya dihapus langsung (policy DELETE
+   * sudah terpasang), lalu state kosong dibuat ulang saat push berikutnya.
+   */
+  const clearCloudData = useCallback(async () => {
+    const u = userRef.current
+    if (!u) return 0
+    return deleteRemoteProfile(u.id)
+  }, [])
+
+  /**
+   * Hapus akun: data cloud dihapus, akun ditandai dinonaktifkan, lalu keluar.
+   * Password diverifikasi ulang lebih dulu supaya tidak ada yang terhapus
+   * karena klik tak sengaja.
+   */
+  const deleteAccount = useCallback(
+    async (password) => {
+      const u = userRef.current
+      if (!u) throw new SyncError('Tidak ada akun yang sedang login.')
+
+      await verifyPassword(u.email, password)
+
+      // Hapus data di cloud lebih dulu — kalau ini gagal, jangan lanjut
+      // menandai akun (supaya tidak ada keadaan setengah hapus).
+      const removed = await deleteRemoteProfile(u.id)
+
+      await markDeactivated()
+
+      try {
+        await signOut()
+      } catch {
+        /* abaikan — tetap keluar dari UI */
+      }
+      userRef.current = null
+      setUser(null)
+      safeSetStatus(SYNC_STATUS.SIGNED_OUT)
+      setLastSyncedAt(null)
+      lastPushedRef.current = null
+
+      return { removed }
+    },
+    [safeSetStatus],
   )
 
   const logout = useCallback(async () => {
@@ -277,6 +377,8 @@ export function useSync({ state, version, onRemoteState }) {
     register,
     logout,
     syncNow,
+    deleteAccount,
+    clearCloudData,
     friendlyError: friendlyAuthError,
   }
 }

@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './supabase'
+import { supabase, isSupabaseConfigured, friendlyAuthError } from './supabase'
 import { mergeState, stateEquals, normalizeShape } from './merge'
 
 const TABLE = 'profiles'
@@ -51,6 +51,64 @@ export async function signOut() {
   const sb = requireSupabase()
   const { error } = await sb.auth.signOut()
   if (error) throw new SyncError(error.message, { offline: isNetworkError(error) })
+}
+
+/**
+ * Apakah akun ini sudah dinonaktifkan (soft-delete)?
+ *
+ * Penanda disimpan di `user_metadata` — field yang BOLEH ditulis user
+ * sendiri lewat `updateUser()`. Field `app_metadata` hanya bisa diubah
+ * server-side, jadi tidak dipakai di sini.
+ */
+export function isDeactivated(user) {
+  return Boolean(user?.user_metadata?.deactivated_at)
+}
+
+/** Tandai akun sebagai dinonaktifkan (langkah terakhir soft-delete). */
+export async function markDeactivated() {
+  const sb = requireSupabase()
+  const { error } = await sb.auth.updateUser({
+    data: { deactivated_at: new Date().toISOString() },
+  })
+  if (error) throw new SyncError(error.message, { offline: isNetworkError(error) })
+}
+
+/**
+ * Hapus seluruh data profil milik user di cloud.
+ * Memakai policy DELETE yang sudah terpasang di tabel `profiles`.
+ * Mengembalikan jumlah baris yang terhapus.
+ */
+export async function deleteRemoteProfile(userId) {
+  const sb = requireSupabase()
+  const { data, error } = await sb
+    .from(TABLE)
+    .delete()
+    .eq('id', userId)
+    .select('id')
+  if (error) throw new SyncError(error.message, { offline: isNetworkError(error) })
+  return data?.length ?? 0
+}
+
+/**
+ * Verifikasi ulang password user (dipakai sebelum menghapus akun).
+ * Memakai sign-in ulang supaya password benar-benar dicek, bukan sekadar
+ * mengandalkan session yang sudah ada.
+ */
+export async function verifyPassword(email, password) {
+  const sb = requireSupabase()
+  const { error } = await sb.auth.signInWithPassword({
+    email: String(email).trim(),
+    password,
+  })
+  if (error) {
+    throw new SyncError(
+      /invalid login credentials/i.test(error.message)
+        ? 'Password salah.'
+        : friendlyAuthError(error),
+      { offline: isNetworkError(error) },
+    )
+  }
+  return true
 }
 
 /** Ambil data profil (blob JSON) milik user yang sedang login. */

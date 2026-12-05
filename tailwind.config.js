@@ -8,17 +8,18 @@ export default {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       colors: {
+        // Palet "Midnight" — navy malam, nuansa premium/keuangan kelas atas.
         brand: {
-          50: '#eefbf5',
-          100: '#d6f5e6',
-          200: '#b0ead1',
-          300: '#7cd9b6',
-          400: '#48c096',
-          500: '#26a67a',
-          600: '#178663',
-          700: '#126b51',
-          800: '#115642',
-          900: '#0f4838',
+          50: '#eef2fa',
+          100: '#dde5f4',
+          200: '#bfcde7',
+          300: '#93aad4',
+          400: '#6180bd',
+          500: '#3d5da3',
+          600: '#2c4788',
+          700: '#24376d',
+          800: '#1f2f57',
+          900: '#1b2847',
         },
       },
       keyframes: {

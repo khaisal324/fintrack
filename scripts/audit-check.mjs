@@ -10,7 +10,10 @@ import {
   suggestBudgets,
 } from '../src/lib/budget.js'
 import { BUILTIN_PRESETS, CATEGORIES } from '../src/lib/presets.js'
-import { buildSeedBudgets, buildSeedGoals, buildSeedTransactions } from '../src/lib/seed.js'
+import { buildSeedBudgets, buildSeedGoals, buildSeedTransactions, buildSampleState } from '../src/lib/seed.js'
+import { createEmptyState } from '../src/lib/defaultState.js'
+import { normalizeShape } from '../src/lib/merge.js'
+import { readFileSync } from 'node:fs'
 import { budgetLimits } from '../src/lib/merge.js'
 import {
   formatIDR,
@@ -288,6 +291,62 @@ const monthsCovered = new Set(seedTx.map((t) => monthKey(t.date)))
 check('data mencakup 6 bulan (grafik tren)', monthsCovered.size >= 6, `bulan=${monthsCovered.size}`)
 check('data bulan lama bermasalah', seedTx.every((t) => Number(t.amount) > 0))
 check('tidak ada transaksi duplikat id', new Set(seedTx.map((t) => t.id)).size === seedTx.length)
+
+/* =======================================================================
+ * DATA AWAL BERSIH — app tidak boleh memuat data contoh otomatis
+ * ======================================================================= */
+console.log('\n=== Data awal bersih ===')
+
+const freshState = createEmptyState()
+eq('state kosong: transaksi', freshState.transactions.length, 0)
+eq('state kosong: budget', Object.keys(freshState.budgets).length, 0)
+eq('state kosong: target', freshState.goals.length, 0)
+eq('state kosong: preset kustom', freshState.customPresets.length, 0)
+eq('state kosong: sampleLoaded', freshState.sampleLoaded, false)
+eq(
+  'state kosong punya bentuk kanonik sama dengan normalizeShape',
+  Object.keys(normalizeShape(freshState)).sort().join(','),
+  Object.keys(freshState).filter((k) => k !== 'sampleLoaded').sort().join(','),
+)
+
+const sampleState = buildSampleState(1700000000000)
+check('data contoh: punya transaksi', sampleState.transactions.length > 0)
+check('data contoh: punya budget', Object.keys(sampleState.budgets).length > 0)
+check('data contoh: punya target', sampleState.goals.length > 0)
+check('data contoh: ditandai sampleLoaded', sampleState.sampleLoaded === true)
+check(
+  'data contoh: semua transaksi punya updatedAt',
+  sampleState.transactions.every((t) => typeof t.updatedAt === 'number' && t.updatedAt > 0),
+)
+check(
+  'data contoh: semua target punya updatedAt',
+  sampleState.goals.every((g) => typeof g.updatedAt === 'number' && g.updatedAt > 0),
+)
+eq(
+  'sampleLoaded tidak ikut ke bentuk kanonik (tidak terkirim ke server)',
+  'sampleLoaded' in normalizeShape(sampleState),
+  false,
+)
+
+/*
+ * Guard regresi: hook useFinance TIDAK boleh memuat data contoh otomatis.
+ * Dipindai langsung dari source supaya tidak bisa terulang diam-diam.
+ */
+const useFinanceSource = readFileSync(
+  new URL('../src/hooks/useFinance.js', import.meta.url),
+  'utf8',
+)
+const initializerBlock = useFinanceSource.slice(
+  useFinanceSource.indexOf('useState(() =>'),
+  useFinanceSource.indexOf('const [month'),
+)
+check(
+  'useFinance tidak memuat data contoh di state awal',
+  !/buildSeedTransactions|buildSampleState/.test(initializerBlock),
+  'ditemukan pemanggilan builder data contoh di initializer',
+)
+check('useFinance menyediakan aksi resetForNewAccount', /resetForNewAccount/.test(useFinanceSource))
+check('useFinance menyediakan aksi loadSampleData', /loadSampleData/.test(useFinanceSource))
 
 console.log(`\n${'='.repeat(46)}`)
 console.log(`HASIL AUDIT: ${pass} lulus, ${fail} gagal`)

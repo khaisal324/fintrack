@@ -181,8 +181,8 @@ export function SyncPanel({
           </div>
 
           <Button
-            variant="ghost"
-            className="w-full text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+            variant="dangerGhost"
+            className="w-full"
             onClick={async () => {
               await logout()
               setNotice('Kamu sudah keluar. Data di perangkat ini tetap ada.')

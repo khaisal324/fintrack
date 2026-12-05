@@ -1,4 +1,5 @@
 import { uid } from './format.js'
+import { createEmptyState } from './defaultState.js'
 
 function d(day) {
   const now = new Date()
@@ -121,4 +122,22 @@ export function buildSeedGoals() {
       note: 'Target akhir tahun sebelum harga bahan naik',
     },
   ]
+}
+
+/**
+ * Bentuk state LENGKAP berisi data contoh.
+ *
+ * Tidak pernah dipanggil otomatis saat aplikasi dibuka — hanya dari
+ * tombol "Isi Data Contoh" di Pengaturan. Tujuannya: akun baru selalu
+ * mulai dari data yang bersih.
+ */
+export function buildSampleState(now = Date.now()) {
+  const stamp = (record) => ({ ...record, updatedAt: now })
+  return {
+    ...createEmptyState(),
+    transactions: buildSeedTransactions().map((t) => stamp(t)),
+    budgets: buildSeedBudgets(),
+    goals: buildSeedGoals().map((g) => stamp(g)),
+    sampleLoaded: true,
+  }
 }

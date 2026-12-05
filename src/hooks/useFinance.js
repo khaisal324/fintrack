@@ -1,20 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { loadState, saveState, clearState } from '../lib/storage'
-import { buildSeedBudgets, buildSeedGoals, buildSeedTransactions } from '../lib/seed'
+import { buildSampleState } from '../lib/seed'
+import { createEmptyState } from '../lib/defaultState'
 import { currentMonthKey, monthKey, uid } from '../lib/format'
 import { getPreset } from '../lib/presets'
 import { normalizeRatios, rebalanceRatios } from '../lib/budget'
-
-const DEFAULT_STATE = {
-  transactions: [],
-  budgets: {},
-  goals: [],
-  customPresets: [],
-  activePresetId: 'rule-503020',
-  activePresetUpdatedAt: 0,
-  presetConfigs: {},
-  seeded: false,
-}
 
 /** Tambah metadata sinkron (updatedAt) ke satu record. */
 function stamp(record, ts = Date.now()) {
@@ -22,17 +12,15 @@ function stamp(record, ts = Date.now()) {
 }
 
 export function useFinance() {
+  /*
+   * Install baru → state KOSONG. Data contoh tidak pernah dimuat otomatis;
+   * app selalu mulai bersih. Data contoh hanya bisa diisi lewat tombol
+   * "Isi Data Contoh" di Pengaturan.
+   */
   const [state, setState] = useState(() => {
     const saved = loadState()
-    if (saved) return { ...DEFAULT_STATE, ...saved }
-    const now = Date.now()
-    return {
-      ...DEFAULT_STATE,
-      transactions: buildSeedTransactions().map((t) => stamp(t, now)),
-      budgets: buildSeedBudgets(),
-      goals: buildSeedGoals().map((g) => stamp(g, now)),
-      seeded: true,
-    }
+    if (saved) return { ...createEmptyState(), ...saved }
+    return createEmptyState()
   })
   const [month, setMonth] = useState(currentMonthKey)
   const [theme, setTheme] = useState(() => localStorage.getItem('ft_theme') || 'light')
@@ -52,9 +40,13 @@ export function useFinance() {
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), [])
 
-  /** Semua mutasi melewati helper ini agar updatedAt selalu terisi. */
+  /**
+   * Semua mutasi melewati helper ini agar updatedAt selalu terisi.
+   * `sampleLoaded` dimatikan karena data sudah disentuh user — isinya
+   * bukan lagi data contoh murni.
+   */
   const mutate = useCallback((fn) => {
-    setState((s) => fn(s))
+    setState((s) => ({ ...fn(s), sampleLoaded: false }))
     setVersion((v) => v + 1)
   }, [])
 
@@ -234,28 +226,33 @@ export function useFinance() {
   )
 
   /* ------------------------------ Data lain ----------------------------- */
-  const resetData = useCallback(() => {
+  /** Isi data contoh (atas permintaan user). Tidak dipanggil otomatis. */
+  const loadSampleData = useCallback(() => {
     clearState()
-    const now = Date.now()
-    setState({
-      ...DEFAULT_STATE,
-      transactions: buildSeedTransactions().map((t) => stamp(t, now)),
-      budgets: buildSeedBudgets(),
-      goals: buildSeedGoals().map((g) => stamp(g, now)),
-      seeded: true,
-    })
+    setState(buildSampleState())
     setVersion((v) => v + 1)
   }, [])
 
+  /** Kosongkan semua data (lokal + ikut ter-push ke cloud). */
   const clearAll = useCallback(() => {
     clearState()
-    setState({ ...DEFAULT_STATE, seeded: true })
+    setState(createEmptyState())
+    setVersion((v) => v + 1)
+  }, [])
+
+  /**
+   * Dipakai hook sinkronisasi saat akun BARU dibuat: state lokal
+   * dikosongkan supaya data contoh (atau data lama) tidak ikut ter-push
+   * ke akun yang baru dibuat.
+   */
+  const resetForNewAccount = useCallback(() => {
+    setState(createEmptyState())
     setVersion((v) => v + 1)
   }, [])
 
   const importState = useCallback(
     (next) => {
-      setState({ ...DEFAULT_STATE, ...next, seeded: true })
+      setState({ ...createEmptyState(), ...next, sampleLoaded: false })
       setVersion((v) => v + 1)
     },
     [],
@@ -263,7 +260,19 @@ export function useFinance() {
 
   /** Pasang state hasil merge dari server (dipakai hook sync). */
   const replaceState = useCallback((next) => {
-    setState((s) => ({ ...s, ...next }))
+    setState((s) => {
+      // Kalau data dari server sudah berisi isi, isi lokal tidak lagi
+      // murni data contoh — peringatan "data contoh" dimatikan.
+      const remoteHasData =
+        (next?.transactions?.length ?? 0) > 0 ||
+        (next?.goals?.length ?? 0) > 0 ||
+        Object.keys(next?.budgets ?? {}).length > 0
+      return {
+        ...s,
+        ...next,
+        sampleLoaded: remoteHasData ? false : s.sampleLoaded,
+      }
+    })
     setVersion((v) => v + 1)
   }, [])
 
@@ -330,8 +339,9 @@ export function useFinance() {
     adjustRatios,
     addCustomPreset,
     removeCustomPreset,
-    resetData,
+    loadSampleData,
     clearAll,
+    resetForNewAccount,
     importState,
     replaceState,
   }

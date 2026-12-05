@@ -86,7 +86,7 @@ export function PresetCard({ preset, active, allocation, onSelect, onConfigure, 
           </Button>
         ) : null}
         {custom ? (
-          <Button size="sm" variant="ghost" onClick={onDelete}>
+          <Button size="sm" variant="dangerGhost" onClick={onDelete}>
             Hapus
           </Button>
         ) : null}
