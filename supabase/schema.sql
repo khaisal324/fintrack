@@ -1,6 +1,7 @@
 -- =====================================================================
 -- FinTrack — Skema Supabase (Postgres)
 -- Jalankan di Supabase Dashboard → SQL Editor → New query → Run
+-- Aman dijalankan berulang kali (idempoten).
 -- =====================================================================
 
 -- 1. Tabel profil: 1 baris per user, berisi seluruh state aplikasi (JSON)
@@ -20,6 +21,8 @@ comment on table public.profiles is
 alter table public.profiles enable row level security;
 
 -- 3. Policy: user hanya boleh melihat & mengubah baris miliknya sendiri.
+--    Empat policy (select / insert / update / delete) — semua diperlukan:
+--    tanpa policy DELETE, penghapusan baris diam-diam gagal (0 baris terhapus).
 drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
   on public.profiles for select
@@ -35,6 +38,11 @@ create policy "Users can update own profile"
   on public.profiles for update
   using (auth.uid() = id)
   with check (auth.uid() = id);
+
+drop policy if exists "Users can delete own profile" on public.profiles;
+create policy "Users can delete own profile"
+  on public.profiles for delete
+  using (auth.uid() = id);
 
 -- 4. Realtime — agar perubahan dari perangkat lain langsung diterima.
 --    Perintah ini idempoten (aman dijalankan berkali-kali).
@@ -54,3 +62,22 @@ $$;
 -- 5. Index pada updated_at (membantu query & housekeeping)
 create index if not exists profiles_updated_at_idx
   on public.profiles (updated_at desc);
+
+-- =====================================================================
+-- 6. VERIFIKASI — jalankan query ini setelah Run, hasil idealnya:
+--    - 4 policy tercentang ✓
+--    - rls_enabled = true
+--    - realtime_publication = true
+-- =====================================================================
+select
+  p.polname                                   as policy,
+  p.cmd                                       as aksi,
+  (select count(*) from pg_publication_tables pt
+    where pt.pubname = 'supabase_realtime'
+      and pt.schemaname = 'public'
+      and pt.tablename = 'profiles')          as realtime_publication,
+  (select relrowsecurity from pg_class
+    where oid = 'public.profiles'::regclass)  as rls_enabled
+from pg_policies p
+where p.schemaname = 'public' and p.tablename = 'profiles'
+order by p.cmd;

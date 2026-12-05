@@ -54,16 +54,18 @@ Nama: `fintrack` · Region: **Singapore** (terdekat) · Password: simpan di pass
 *(supaya pendaftaran langsung masuk, tidak kena limit email 2/jam)*
 
 **Langkah 4 — Ambil kredensial**
-→ ⚙️ **Settings** → **API** → salin **Project URL** + **anon public**
-*(JANGAN pakai `service_role`)*
+→ ⚙️ **Settings** → **API Keys** → salin **Project URL** + **publishable key** (`sb_publishable_...`)
+*(menu ini dulunya bernama "API" saja — sudah berubah di 2026. JANGAN pakai `secret`/`service_role`)*
 
 **Langkah 5 — GitHub Secrets**
 → Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
 
 | Name | Value |
 |------|-------|
-| `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | `eyJhbGciOi...` |
+| `VITE_SUPABASE_URL` | `https://fgvvlklmqlkplgayvnwr.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` |
+
+> Key legacy (`eyJ...`) tetap bisa dipakai dengan nama secret `VITE_SUPABASE_ANON_KEY`.
 
 **Langkah 6 — Deploy**
 ```bash
@@ -73,6 +75,11 @@ git push origin main
 
 **Langkah 7 — Daftar akun**
 → Klik badge status di kanan atas (atau tombol **Sinkronisasi** di sidebar) → **Daftar** → buat akun
+
+**Langkah 8 (opsional, hardening) — Tambahkan policy DELETE**
+→ SQL Editor → salin `supabase/patch-delete-policy.sql` → **Run**
+→ Hanya perlu kalau kamu ingin menghapus baris profil di cloud. Sinkronisasi app
+   sendiri sudah jalan penuh tanpa ini (memakai upsert, bukan delete).
 
 ---
 
@@ -109,6 +116,30 @@ git push origin main
 | Error runtime | 0 |
 | CI workflow | ✅ success |
 | Deploy workflow | ✅ success |
+
+### 🔬 Verifikasi Langsung ke Cloud (Supabase project aktif)
+
+Diuji langsung ke project `fgvvlklmqlkplgayvnwr` memakai publishable key yang
+sama dengan yang ter-deploy di GitHub Pages:
+
+| Yang diuji | Hasil |
+|---|---|
+| Auth server health (`/auth/v1/health`) | ✅ `HTTP 200` — GoTrue v2.199.0 |
+| Pembuatan akun (signup) | ✅ `HTTP 200`, `email_confirmed_at` terisi (Confirm email sudah dimatikan) |
+| Login (password) | ✅ `HTTP 200` — token JWT valid |
+| Tulis data (`upsert` ke `profiles`) | ✅ `HTTP 201` — baris tersimpan utuh |
+| Baca data balik | ✅ `HTTP 200` — data identik |
+| Update data (`patch`) | ✅ `HTTP 204` |
+| **RLS aktif** | ✅ permintaan tanpa token **tidak** bisa membaca baris orang lain (`[]`) |
+| **Realtime** | ✅ subscribe `postgres_changes` → event `UPDATE` benar-benar diterima client (diuji dengan `supabase-js` versi sama dengan app) |
+| Delete baris profil | ⚠️ **0 baris terhapus** — policy `DELETE` belum ada (tidak memengaruhi app; lihat di bawah) |
+
+> **Temuan terakhir:** skema awal hanya membuat 3 policy (select/insert/update).
+> Policy `DELETE` terlewat → API membalas `HTTP 204` padahal 0 baris terhapus
+> (`Content-Range: */0`). **Aplikasi tidak terpengaruh** karena sinkronisasi
+> memakai *upsert*. Diperbaiki di `supabase/schema.sql` + `supabase/patch-delete-policy.sql`.
+
+### Temuan audit yang sudah diperbaiki
 
 ### Temuan audit yang sudah diperbaiki
 | Level | Temuan |

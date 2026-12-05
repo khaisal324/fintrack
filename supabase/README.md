@@ -38,12 +38,29 @@ berfungsi, data tersimpan di browser, hanya tidak tersinkron antar perangkat.
 
 Yang dibuat:
 - Tabel `profiles` (1 baris per user, kolom `data` jsonb)
-- **Row Level Security** + 3 policy (user hanya bisa akses datanya sendiri)
+- **Row Level Security** + 4 policy (user hanya bisa akses datanya sendiri)
 - Realtime publication (agar sinkronisasi instan)
 - Index pada `updated_at`
 
 > ⚠️ **RLS itu wajib.** Tanpa itu, `anon key` (yang memang publik di aplikasi web)
 > bisa membaca data semua pengguna. Policy di atas yang membatasi akses ke baris sendiri.
+
+### 🩹 Project yang SUDAH jalan? Tambahkan policy DELETE
+
+Versi skema awal hanya membuat **3 policy** (select / insert / update) — policy
+`DELETE` terlewat. Akibatnya, menghapus baris profil **diam-diam gagal**: API
+membalas `HTTP 204` padahal **0 baris benar-benar terhapus** (`Content-Range: */0`).
+
+Aplikasi FinTrack sendiri **tidak terpengaruh** — seluruh sinkronisasi memakai
+*upsert* (INSERT + UPDATE), keduanya tetap berjalan normal. Policy DELETE baru
+dibutuhkan kalau kamu ingin menghapus baris profil di cloud secara eksplisit.
+
+Untuk project yang sudah memakai skema versi lama, jalankan file ini **satu kali**:
+
+**Supabase Dashboard → SQL Editor → New query → salin `supabase/patch-delete-policy.sql` → Run**
+
+Isinya singkat (hanya menambahkan satu policy) dan aman dijalankan berulang kali.
+Kalau mau mengembalikan ke skema penuh, jalankan ulang `supabase/schema.sql`.
 
 ---
 
@@ -137,6 +154,26 @@ Tunggu ±1 menit, lalu buka **https://khaisal324.github.io/fintrack/**
 ---
 
 ## ✅ Verifikasi
+
+### Verifikasi cepat (30 detik, tanpa deploy)
+
+Jalankan query ini di **Supabase Dashboard → SQL Editor** untuk memastikan
+policy sudah terpasang semua:
+
+```sql
+select
+  count(*) filter (where cmd = 'select') as select_policies,
+  count(*) filter (where cmd = 'insert') as insert_policies,
+  count(*) filter (where cmd = 'update') as update_policies,
+  count(*) filter (where cmd = 'delete') as delete_policies
+from pg_policies
+where schemaname = 'public' and tablename = 'profiles';
+```
+
+Idealnya: `1 | 1 | 1 | 1`. Kalau `delete_policies` = 0, jalankan
+`supabase/patch-delete-policy.sql`.
+
+### Verifikasi lewat aplikasi
 
 1. Buka app → klik badge status di kanan atas (atau tombol **Sinkronisasi** di sidebar)
 2. Klik **Daftar** → buat akun dengan email & password kamu
