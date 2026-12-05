@@ -80,6 +80,7 @@ git push origin main
 → SQL Editor → salin `supabase/patch-delete-policy.sql` → **Run**
 → Hanya perlu kalau kamu ingin menghapus baris profil di cloud. Sinkronisasi app
    sendiri sudah jalan penuh tanpa ini (memakai upsert, bukan delete).
+→ ✅ **Sudah dijalankan di project ini** — semua policy sudah lengkap.
 
 ---
 
@@ -132,12 +133,16 @@ sama dengan yang ter-deploy di GitHub Pages:
 | Update data (`patch`) | ✅ `HTTP 204` |
 | **RLS aktif** | ✅ permintaan tanpa token **tidak** bisa membaca baris orang lain (`[]`) |
 | **Realtime** | ✅ subscribe `postgres_changes` → event `UPDATE` benar-benar diterima client (diuji dengan `supabase-js` versi sama dengan app) |
-| Delete baris profil | ⚠️ **0 baris terhapus** — policy `DELETE` belum ada (tidak memengaruhi app; lihat di bawah) |
+| Delete baris profil | ✅ **sudah diperbaiki** — `Content-Range: */1`, 1 baris benar-benar terhapus |
+| Uji negatif RLS | ✅ user lain **tidak** bisa menghapus baris orang (0 baris terhapus) |
+| Kebersihan database | ✅ 0 baris `profiles`, 0 akun uji tersisa |
 
-> **Temuan terakhir:** skema awal hanya membuat 3 policy (select/insert/update).
-> Policy `DELETE` terlewat → API membalas `HTTP 204` padahal 0 baris terhapus
-> (`Content-Range: */0`). **Aplikasi tidak terpengaruh** karena sinkronisasi
-> memakai *upsert*. Diperbaiki di `supabase/schema.sql` + `supabase/patch-delete-policy.sql`.
+> **Temuan terakhir (sudah diperbaiki):** skema awal hanya membuat 3 policy
+> (select/insert/update). Policy `DELETE` terlewat → API membalas `HTTP 204`
+> padahal 0 baris terhapus (`Content-Range: */0`). **Aplikasi tidak terpengaruh**
+> karena sinkronisasi memakai *upsert*. Diperbaiki di `supabase/schema.sql` +
+> `supabase/patch-delete-policy.sql`, lalu patch **sudah dijalankan** di project
+> aktif dan diverifikasi (4 policy, RLS tetap menolak akses silang).
 
 ### Temuan audit yang sudah diperbaiki
 
@@ -164,13 +169,23 @@ Detail lengkap: `AUDIT-SYNC-REPORT.md`
 
 ---
 
+## 💡 Yang Tersisa Untuk Kamu (1 langkah)
+
+**Daftar akun kamu sendiri, lalu uji di 2 perangkat.** Semua backend sudah
+terverifikasi otomatis (auth, RLS, upsert, realtime, delete) — tinggal
+membuktikan pakai mata/klik:
+
+1. Buka https://khaisal324.github.io/fintrack/ → klik badge status → **Daftar**
+2. Buat transaksi → pastikan badge jadi **"Tersinkron"**
+3. Buka di HP / browser lain / incognito → masuk dengan akun yang sama
+4. Transaksi harus muncul otomatis di perangkat kedua
+
 ## 💡 Saran Further
 
-1. **Validasi manual 2 perangkat** setelah setup Supabase (panduan di atas)
-2. **Transaksi berulang** (sewa, langganan) otomatis jadi transaksi
-3. **Push notification** via Realtime untuk progres target
-4. **Multi-anggaran** (rumah tangga vs pribadi terpisah)
-5. **Code-split Recharts** — bundle masih 771 KB (gzip 221 KB)
+1. **Transaksi berulang** (sewa, langganan) otomatis jadi transaksi
+2. **Push notification** via Realtime untuk progres target
+3. **Multi-anggaran** (rumah tangga vs pribadi terpisah)
+4. **Code-split Recharts** — bundle masih 794 KB (gzip 228 KB)
 
 ---
 
@@ -182,7 +197,10 @@ Detail lengkap: `AUDIT-SYNC-REPORT.md`
 - [x] 52 + 90 + 40 test lulus, lint bersih, build sukses, 0 error runtime
 - [x] Handover + panduan setup lengkap
 - [x] Ter-deploy ke GitHub Pages & live terverifikasi
-- [x] **Siap dipakai — tinggal isi 2 GitHub Secrets untuk mengaktifkan sinkronisasi**
+- [x] GitHub Secrets terisi → sinkronisasi **aktif di URL live**
+- [x] Backend tervalidasi langsung ke cloud: auth, RLS, upsert, realtime, delete ✅
+- [x] Database bersih: 4 policy lengkap, 0 baris/akun uji tersisa
+- [ ] Validasi manual 2 perangkat oleh user (1 langkah di atas)
 
 ---
 
