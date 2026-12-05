@@ -143,7 +143,7 @@ await page.waitForTimeout(400)
 const budgetInputs = await page.locator('input[inputmode="numeric"]').count()
 check('input limit budget per kategori tampil', budgetInputs >= 10, `count=${budgetInputs}`)
 
-console.log('\n=== 12. Panel Sinkronisasi (mode lokal) ===')
+console.log('\n=== 12. Panel Sinkronisasi ===')
 await navBtn('Dashboard').click()
 await page.waitForTimeout(300)
 const syncBtn = page.locator('header button[aria-label^="Status sinkronisasi"]')
@@ -151,12 +151,27 @@ check('badge sinkronisasi tampil di header', (await syncBtn.count()) > 0)
 await syncBtn.click()
 await page.waitForTimeout(450)
 check('panel sinkronisasi terbuka', (await page.locator('text=Sinkronisasi Lintas Perangkat').count()) > 0)
-check(
-  'mode lokal dijelaskan saat belum dikonfigurasi',
-  (await page.locator('text=Sinkronisasi belum dikonfigurasi').count()) > 0,
-)
-const envHint = await page.locator('text=VITE_SUPABASE_URL').count()
-check('petunjuk env var ditampilkan', envHint > 0)
+
+/*
+ * App bisa berada di 2 kondisi, tergantung env var:
+ *  - BELUM terkonfigurasi (lokal/dev) → panel menjelaskan mode lokal + cara setup
+ *  - SUDAH terkonfigurasi (deploy live) → panel menampilkan form login/daftar
+ * Test harus menyesuaikan, bukan menganggap salah satu kondisi sebagai bug.
+ */
+const configured =
+  (await page.locator('text=Sinkronisasi belum dikonfigurasi').count()) === 0
+if (configured) {
+  check('form auth tampil saat sudah terkonfigurasi', (await page.locator('input[type="email"]').count()) > 0)
+  check('input password tampil saat sudah terkonfigurasi', (await page.locator('input[type="password"]').count()) > 0)
+  check('tombol Daftar tampil saat sudah terkonfigurasi', (await page.locator('button:has-text("Daftar")').count()) > 0)
+} else {
+  check(
+    'mode lokal dijelaskan saat belum dikonfigurasi',
+    (await page.locator('text=Sinkronisasi belum dikonfigurasi').count()) > 0,
+  )
+  const envHint = await page.locator('text=VITE_SUPABASE_URL').count()
+  check('petunjuk env var ditampilkan', envHint > 0)
+}
 await page.locator('button[aria-label="Tutup"]').first().click()
 await page.waitForTimeout(300)
 
