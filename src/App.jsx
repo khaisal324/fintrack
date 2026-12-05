@@ -7,12 +7,17 @@ import { PresetManager } from './components/PresetManager'
 import { BudgetPanel } from './components/BudgetPanel'
 import { Reports } from './components/Reports'
 import { Goals } from './components/Goals'
+import { SyncBadge } from './components/SyncBadge'
+import { SyncPanel } from './components/SyncPanel'
 import { Button, Card, Modal, SectionTitle } from './components/ui'
 import { useFinance } from './hooks/useFinance'
+import { useSync } from './hooks/useSync'
 import { computeAllocation, suggestBudgets } from './lib/budget'
 import { exportJSON, importJSON } from './lib/storage'
 import { formatIDR, shiftMonth } from './lib/format'
 import { CATEGORIES, INCOME_CATEGORIES } from './lib/presets'
+import { budgetLimits } from './lib/merge'
+import { liveCustomPresets, liveGoals, liveTransactions } from './lib/selectors'
 
 const TITLES = {
   dashboard: { title: 'Dashboard', subtitle: 'Ringkasan keuangan dan alokasi budgetmu' },
@@ -29,10 +34,19 @@ export default function App() {
   const [txModal, setTxModal] = useState(false)
   const [editingTx, setEditingTx] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [syncOpen, setSyncOpen] = useState(false)
   const [importError, setImportError] = useState('')
   const fileRef = useRef(null)
 
   const { state, activePreset, month, monthTransactions, monthIncome, monthExpense } = fin
+
+  /* Limits budget dalam bentuk plain (tombstone dibuang). */
+  const limits = useMemo(() => budgetLimits(state.budgets), [state.budgets])
+
+  /* State yang tampil harus menyaring record yang sudah dihapus. */
+  const visibleGoals = useMemo(() => liveGoals(state.goals), [state.goals])
+  const visiblePresets = useMemo(() => liveCustomPresets(state.customPresets), [state.customPresets])
+  const visibleTransactions = useMemo(() => liveTransactions(state.transactions), [state.transactions])
 
   const allocation = useMemo(
     () =>
@@ -41,12 +55,26 @@ export default function App() {
         config: state.presetConfigs[activePreset.id] || {},
         income: monthIncome,
         expenses: monthTransactions,
-        budgets: state.budgets,
+        budgets: limits,
       }),
-    [activePreset, state.presetConfigs, state.budgets, monthIncome, monthTransactions],
+    [activePreset, state.presetConfigs, limits, monthIncome, monthTransactions],
   )
 
   const balance = monthIncome - monthExpense
+
+  /* ------------------- Sinkronisasi (local-first) ------------------- */
+  const handleRemoteState = useCallback(
+    (merged) => {
+      fin.replaceState(merged)
+    },
+    [fin],
+  )
+
+  const sync = useSync({
+    state,
+    version: fin.version,
+    onRemoteState: handleRemoteState,
+  })
 
   useEffect(() => {
     const handler = (e) => {
@@ -83,7 +111,7 @@ export default function App() {
 
   /* ------------------------------- Export ------------------------------- */
   function exportCSV() {
-    const rows = fin.state.transactions
+    const rows = visibleTransactions
       .slice()
       .sort((a, b) => (a.date < b.date ? 1 : -1))
     const header = ['Tanggal', 'Tipe', 'Kategori', 'Nominal', 'Catatan']
@@ -147,7 +175,6 @@ export default function App() {
       income: monthIncome,
     })
     if (Object.keys(map).length === 0) {
-      // Untuk envelope / zero-based: isi dengan pembagian rata dari pemasukan
       const per = Math.round(monthIncome / CATEGORIES.length)
       CATEGORIES.forEach((c) => fin.setBudget(c.id, per))
       return
@@ -159,7 +186,12 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
-      <Sidebar active={tab} onChange={setTab} activePreset={activePreset} />
+      <Sidebar
+        active={tab}
+        onChange={setTab}
+        activePreset={activePreset}
+        onOpenSync={() => setSyncOpen(true)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
@@ -170,6 +202,13 @@ export default function App() {
           onAdd={openAdd}
           title={info.title}
           subtitle={info.subtitle}
+          syncBadge={
+            <SyncBadge
+              status={sync.status}
+              lastSyncedAt={sync.lastSyncedAt}
+              onClick={() => setSyncOpen(true)}
+            />
+          }
         />
 
         <main className="flex-1 space-y-5 px-4 py-5 pb-24 sm:px-6 lg:pb-6">
@@ -180,7 +219,7 @@ export default function App() {
               monthIncome={monthIncome}
               monthExpense={monthExpense}
               balance={balance}
-              goals={state.goals}
+              goals={visibleGoals}
               onAdd={openAdd}
               onGoBudget={() => setTab('budget')}
               onGoPreset={() => setTab('preset')}
@@ -199,7 +238,7 @@ export default function App() {
           {tab === 'preset' ? (
             <PresetManager
               activePreset={activePreset}
-              customPresets={state.customPresets}
+              customPresets={visiblePresets}
               allocation={allocation}
               onSelect={fin.setActivePreset}
               onConfigure={(p) => fin.setActivePreset(p.id)}
@@ -215,7 +254,7 @@ export default function App() {
           {tab === 'budget' ? (
             <BudgetPanel
               allocation={allocation}
-              budgets={state.budgets}
+              budgets={limits}
               onSetBudget={fin.setBudget}
               onSuggest={applySuggestedBudgets}
               activePreset={activePreset}
@@ -225,7 +264,7 @@ export default function App() {
 
           {tab === 'laporan' ? (
             <Reports
-              transactions={state.transactions}
+              transactions={visibleTransactions}
               month={month}
               onExportCSV={exportCSV}
               onExportJSON={exportJSONFile}
@@ -235,7 +274,7 @@ export default function App() {
 
           {tab === 'target' ? (
             <Goals
-              goals={state.goals}
+              goals={visibleGoals}
               onAdd={fin.addGoal}
               onUpdate={fin.updateGoal}
               onDelete={fin.removeGoal}
@@ -259,7 +298,7 @@ export default function App() {
                   Total Transaksi
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">
-                  {state.transactions.length}
+                  {visibleTransactions.length}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
@@ -274,8 +313,12 @@ export default function App() {
                 <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Penyimpanan
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">LocalStorage</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">Tersimpan di browser ini</p>
+                <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">
+                  {sync.isConfigured && sync.user ? 'Lokal + Cloud' : 'LocalStorage'}
+                </p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  {sync.isConfigured && sync.user ? 'Tersinkron antar perangkat' : 'Tersimpan di browser ini'}
+                </p>
               </div>
             </div>
           </Card>
@@ -297,6 +340,20 @@ export default function App() {
         onClose={() => setTxModal(false)}
         onSave={handleSaveTx}
         editing={editingTx}
+      />
+
+      <SyncPanel
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        status={sync.status}
+        user={sync.user}
+        lastSyncedAt={sync.lastSyncedAt}
+        isConfigured={sync.isConfigured}
+        login={sync.login}
+        register={sync.register}
+        logout={sync.logout}
+        syncNow={sync.syncNow}
+        friendlyError={sync.friendlyError}
       />
 
       <Modal

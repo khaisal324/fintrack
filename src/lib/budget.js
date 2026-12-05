@@ -22,11 +22,18 @@ export function splitEven(total, count) {
  */
 function assignCategoryBudgets(groupBudget, cats, budgets) {
   const out = {}
-  // Number(undefined) = NaN, dan perbandingan dengan NaN selalu false.
-  // Karena itu limit dinormalisasi lebih dulu lewat limitOf().
+  // Limit bisa berupa:
+  //   - objek { limit, updatedAt, deletedAt? } (format sinkronisasi-aware)
+  //   - angka biasa (format lama / input manual)
+  // Number(undefined) = NaN, dan perbandingan dengan NaN selalu false,
+  // jadi nilai selalu dinormalisasi lebih dulu lewat limitOf().
   const limitOf = (id) => {
-    const v = Number(budgets[id])
-    return Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
+    const raw = budgets?.[id]
+    const v = typeof raw === 'object' && raw !== null ? Number(raw.limit) : Number(raw)
+    if (!Number.isFinite(v)) return 0
+    // Tombstone berarti limit ini sengaja dibatalkan user.
+    if (typeof raw === 'object' && raw !== null && raw.deletedAt) return 0
+    return Math.max(0, Math.round(v))
   }
 
   const manual = cats.filter((c) => limitOf(c.id) > 0)
@@ -92,8 +99,10 @@ export function computeAllocation({ preset, config = {}, income = 0, expenses = 
   if (type === 'envelope' || type === 'zero') {
     // Limit per kategori sepenuhnya dari budget manual (amplop / zero-based)
     for (const c of CATEGORIES) {
-      const v = Number(budgets[c.id])
-      categoryBudgets[c.id] = Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
+      const raw = budgets?.[c.id]
+      const isDeleted = typeof raw === 'object' && raw !== null && raw.deletedAt
+      const v = typeof raw === 'object' && raw !== null ? Number(raw.limit) : Number(raw)
+      categoryBudgets[c.id] = !isDeleted && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
     }
   } else if (type === 'pay-first') {
     // Tabung dulu: tabungan = rasio configurable, sisanya dibagi needs/wants.

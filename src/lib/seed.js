@@ -83,20 +83,22 @@ export function buildSeedTransactions() {
  * (pemasukan Rp 20.500.000, total limit Rp 20.500.000 -> sisa nol).
  */
 export function buildSeedBudgets() {
+  const ts = Date.now()
+  const b = (limit) => ({ limit, updatedAt: ts })
   return {
     // Kebutuhan  (total 12.000.000)
-    tagihan: 6000000,
-    makanan: 3000000,
-    transport: 1200000,
-    kesehatan: 800000,
-    pendidikan: 1000000,
+    tagihan: b(6000000),
+    makanan: b(3000000),
+    transport: b(1200000),
+    kesehatan: b(800000),
+    pendidikan: b(1000000),
     // Keinginan (total 4.300.000)
-    hiburan: 1800000,
-    belanja: 1300000,
-    lainnya: 1200000,
+    hiburan: b(1800000),
+    belanja: b(1300000),
+    lainnya: b(1200000),
     // Tabungan    (total 4.200.000)
-    tabungan: 2700000,
-    investasi: 1500000,
+    tabungan: b(2700000),
+    investasi: b(1500000),
   }
 }
 

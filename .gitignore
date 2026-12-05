@@ -34,3 +34,10 @@ Thumbs.db
 # Dokumen proses internal (disimpan lokal, tidak di-commit)
 AUDIT-REPORT.md
 FINISH-HANDOVER.md
+
+# Dokumen proses internal (disimpan lokal, tidak di-commit)
+AUDIT-REPORT.md
+FINISH-HANDOVER.md
+AUDIT-SYNC-REPORT.md
+SYNC-SETUP.md
+SYNC-DESIGN.md

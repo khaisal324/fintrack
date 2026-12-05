@@ -9,7 +9,7 @@ const NAV = [
   { id: 'target', label: 'Target Tabungan', icon: '\u{1F3AF}' },
 ]
 
-export function Sidebar({ active, onChange, activePreset }) {
+export function Sidebar({ active, onChange, activePreset, onOpenSync }) {
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white/80 p-4 dark:border-slate-700/70 dark:bg-slate-900/50 lg:flex">
       <div className="mb-6 flex items-center gap-2.5 px-1">
@@ -41,12 +41,20 @@ export function Sidebar({ active, onChange, activePreset }) {
         ))}
       </nav>
 
-      <div className="mt-auto rounded-2xl bg-gradient-to-br from-brand-600 to-brand-700 p-4 text-white">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
-          Preset Aktif
-        </p>
-        <p className="mt-1 text-sm font-bold leading-tight">{activePreset?.name}</p>
-        <p className="mt-1 text-[11px] leading-snug text-white/80">{activePreset?.tagline}</p>
+      <div className="mt-auto space-y-3">
+        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-700 p-4 text-white">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
+            Preset Aktif
+          </p>
+          <p className="mt-1 text-sm font-bold leading-tight">{activePreset?.name}</p>
+          <p className="mt-1 text-[11px] leading-snug text-white/80">{activePreset?.tagline}</p>
+        </div>
+        <button
+          onClick={onOpenSync}
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-left text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <span className="text-base">{'\u{1F504}'}</span> Sinkronisasi
+        </button>
       </div>
     </aside>
   )
@@ -73,7 +81,16 @@ export function MobileNav({ active, onChange }) {
   )
 }
 
-export function Header({ month, onMonthChange, theme, onToggleTheme, onAdd, title, subtitle }) {
+export function Header({
+  month,
+  onMonthChange,
+  theme,
+  onToggleTheme,
+  onAdd,
+  title,
+  subtitle,
+  syncBadge,
+}) {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-700/70 dark:bg-slate-900/85">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -87,6 +104,7 @@ export function Header({ month, onMonthChange, theme, onToggleTheme, onAdd, titl
         </div>
 
         <div className="flex items-center gap-2">
+          {syncBadge}
           <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 dark:border-slate-600">
             <button
               onClick={() => onMonthChange(month, -1)}

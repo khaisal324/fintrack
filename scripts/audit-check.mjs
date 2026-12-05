@@ -11,6 +11,7 @@ import {
 } from '../src/lib/budget.js'
 import { BUILTIN_PRESETS, CATEGORIES } from '../src/lib/presets.js'
 import { buildSeedBudgets, buildSeedGoals, buildSeedTransactions } from '../src/lib/seed.js'
+import { budgetLimits } from '../src/lib/merge.js'
 import {
   formatIDR,
   formatDate,
@@ -261,14 +262,19 @@ const seedIncome = seedThisMonth
   .reduce((s, t) => s + t.amount, 0)
 eq('pemasukan seed bulan ini = 20.500.000', seedIncome, 20500000)
 const seedBudgets = buildSeedBudgets()
-const seedBudgetTotal = Object.values(seedBudgets).reduce((s, v) => s + v, 0)
+const seedLimits = budgetLimits(seedBudgets)
+const seedBudgetTotal = Object.values(seedLimits).reduce((s, v) => s + v, 0)
 eq('total limit seed = 20.500.000', seedBudgetTotal, 20500000)
 eq('semua kategori punya limit seed', Object.keys(seedBudgets).length, CATEGORIES.length)
+check(
+  'setiap limit seed punya updatedAt',
+  Object.values(seedBudgets).every((b) => typeof b?.updatedAt === 'number' && b.updatedAt > 0),
+)
 const aSeed = computeAllocation({
   preset: p503020,
   income: seedIncome,
   expenses: seedThisMonth.filter((t) => t.type === 'expense'),
-  budgets: seedBudgets,
+  budgets: seedLimits,
 })
 eq('sisa alokasi awal = 0', aSeed.leftover, 0)
 eq('total budget awal = pemasukan', aSeed.totalBudget, seedIncome)

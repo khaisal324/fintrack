@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "test:logic": "node scripts/audit-check.mjs",
     "test:ui": "node scripts/ui-test.mjs",
-    "test": "node scripts/audit-check.mjs"
+    "test": "node scripts/audit-check.mjs && node scripts/sync-test.mjs",
+    "test:sync": "node scripts/sync-test.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.109.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

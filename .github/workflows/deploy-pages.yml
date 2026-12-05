@@ -36,8 +36,16 @@ jobs:
       - name: Test logika inti
         run: npm run test:logic
 
+      - name: Test sinkronisasi
+        run: npm run test:sync
+
       - name: Build
         run: npm run build
+        env:
+          # Kosongkan bila sinkronisasi belum dikonfigurasi —
+          # aplikasi tetap berjalan penuh dalam mode lokal.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

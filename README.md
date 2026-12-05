@@ -39,11 +39,62 @@ Perintah lain:
 | `npm run build` | Build produksi ke folder `dist/` |
 | `npm run preview` | Menjalankan hasil build produksi |
 | `npm run lint` | Linter (oxlint) |
-| `npm test` | 89 pemeriksaan logika inti (perhitungan budget, preset, format) |
-| `npm run test:ui` | 31 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
+| `npm test` | 90 pemeriksaan logika inti + 40 pemeriksaan sinkronisasi |
+| `npm run test:logic` | 90 pemeriksaan logika inti (budget, preset, format) |
+| `npm run test:sync` | 40 pemeriksaan merge & resolusi konflik |
+| `npm run test:ui` | 40 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
 
 > Data disimpan di **LocalStorage** browser — tidak ada server, tidak ada akun.
 > Gunakan **Export JSON** secara berkala sebagai cadangan.
+
+---
+
+## 🔄 Sinkronisasi Lintas Perangkat
+
+> **Status:** Siap diaktifkan — butuh setup Supabase ±5 menit (panduan: [`supabase/README.md`](supabase/README.md)).
+
+Secara default FinTrack berjalan **mode lokal**: data tersimpan di browser dan **tidak**
+berpindah ke perangkat lain. Dengan sinkronisasi aktif, **seluruh data** (transaksi,
+budget per kategori, target tabungan, preset kustom, preset aktif) ikut tersinkron
+otomatis antar perangkat.
+
+**Arsitektur: Local-First.** Aplikasi **tetap berfungsi penuh tanpa internet dan tanpa
+login** — sinkronisasi adalah lapisan tambahan, bukan prasyarat. Tidak ada "halaman putih"
+kalau server mati.
+
+### Cara menyelesaikan konflik
+
+Sinkronisasi dilakukan **per-record**, bukan per-blob. Ini penting: kalau seluruh data
+di-*overwrite*, transaksi yang kamu catat di HP saat PC sedang offline akan **hilang**.
+
+| Mekanisme | Penjelasan |
+|---|---|
+| `updatedAt` | Setiap transaksi/target/preset punya timestamp; saat konflik, versi terbaru menang |
+| Tombstone (`deletedAt`) | Penghapusan dicatat, bukan dihapus langsung — supaya delete tidak "di-resurrect" di perangkat lain |
+| Merge per-key | Budget & konfigurasi preset digabung per kategori, bukan per dokumen |
+| Push / Pull | Push debounce 1.5 dtk setelah perubahan lokal; pull saat focus, saat buka, polling 60 dtk, dan Realtime |
+| Retry otomatis | Kalau gagal (offline), dikirim ulang otomatis begitu koneksi kembali |
+
+### Mengaktifkan
+
+```bash
+# 1. Buat project di https://supabase.com/dashboard
+# 2. Jalankan supabase/schema.sql di SQL Editor
+# 3. Ambil URL + anon key dari Settings → API
+# 4. Simpan sebagai GitHub Secret: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+git push origin main   # deploy otomatis
+```
+
+Untuk development lokal, buat `.env.local`:
+
+```
+VITE_SUPABASE_URL=https://xxxx.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+```
+
+> 🔐 **Keamanan:** yang dipakai adalah **anon public** key — aman untuk app publik karena
+> **Row Level Security** membatasi akses ke baris milik user sendiri. **Jangan pernah**
+> menaruh `service_role` key di frontend.
 
 ---
 
@@ -102,19 +153,28 @@ finance-tracker/
 ├── .github/workflows/
 │   ├── ci.yml               # lint + test + build otomatis tiap push
 │   └── deploy-pages.yml     # deploy otomatis ke GitHub Pages
+├── supabase/
+│   ├── schema.sql           # tabel profiles + RLS + realtime
+│   └── README.md            # panduan setup sinkronisasi
 ├── scripts/
-│   ├── audit-check.mjs      # 89 test logika inti
-│   └── ui-test.mjs          # 31 test UI end-to-end
+│   ├── audit-check.mjs      # 90 test logika inti
+│   ├── sync-test.mjs        # 40 test merge & resolusi konflik
+│   └── ui-test.mjs          # 40 test UI end-to-end
 ├── screenshots/
 └── src/
     ├── main.jsx
     ├── App.jsx              # orchestrator tab + routing + ekspor/impor
     ├── index.css
     ├── hooks/
-    │   └── useFinance.js    # state global, LocalStorage, tema
+    │   ├── useFinance.js    # state global, LocalStorage, tema
+    │   └── useSync.js       # mesin sinkronisasi (push/pull/realtime)
     ├── lib/
     │   ├── presets.js       # kategori + 5 preset bawaan
     │   ├── budget.js        # mesin perhitungan alokasi
+    │   ├── merge.js         # resolusi konflik (merge per-record)
+    │   ├── sync.js          # klien sinkronisasi Supabase
+    │   ├── supabase.js      # inisialisasi klien + pesan error
+    │   ├── selectors.js     # baca data dengan memperhitungkan tombstone
     │   ├── format.js        # format Rupiah, tanggal, bulan
     │   ├── storage.js       # LocalStorage, export/import JSON
     │   └── seed.js          # data contoh 6 bulan
@@ -127,6 +187,8 @@ finance-tracker/
         ├── BudgetPanel.jsx
         ├── Reports.jsx      # chart Recharts
         ├── Goals.jsx
+        ├── SyncBadge.jsx    # indikator status sinkron di header
+        ├── SyncPanel.jsx    # panel login/sinkron
         └── ui.jsx           # Card, Button, Modal, ProgressBar, dll.
 ```
 
@@ -150,7 +212,9 @@ finance-tracker/
 
 ## ⚠️ Batasan yang Diketahui
 
-- **Tanpa sinkronisasi** — data hanya ada di browser ini; jelaskan cookie/storage akan menghapus data.
+- **Sinkronisasi opsional** — aktif setelah setup Supabase (±5 menit, lihat `supabase/README.md`). Tanpa itu, data hanya ada di browser ini.
+- **Project Supabase free tier bisa di-pause** setelah 7 hari tanpa aktivitas (app mengirim heartbeat harian untuk mencegahnya).
+- **Belum ada backup otomatis di server** — Export JSON manual tetap jadi jaring pengaman.
 - **Tanpa autentikasi** — aplikasi single-user, tidak ada multi-device.
 - **Belum ada recurensi** — transaksi bulanan (sewa, langganan) harus dicatat manual.
 - **Preset proporsional membagi rata** antar kategori dalam satu grup, kecuali kamu menetapkan limit manual.

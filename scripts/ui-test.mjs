@@ -143,7 +143,50 @@ await page.waitForTimeout(400)
 const budgetInputs = await page.locator('input[inputmode="numeric"]').count()
 check('input limit budget per kategori tampil', budgetInputs >= 10, `count=${budgetInputs}`)
 
-console.log('\n=== 12. Ikon emoji ter-render (regresi escape JSX) ===')
+console.log('\n=== 12. Panel Sinkronisasi (mode lokal) ===')
+await navBtn('Dashboard').click()
+await page.waitForTimeout(300)
+const syncBtn = page.locator('header button[aria-label^="Status sinkronisasi"]')
+check('badge sinkronisasi tampil di header', (await syncBtn.count()) > 0)
+await syncBtn.click()
+await page.waitForTimeout(450)
+check('panel sinkronisasi terbuka', (await page.locator('text=Sinkronisasi Lintas Perangkat').count()) > 0)
+check(
+  'mode lokal dijelaskan saat belum dikonfigurasi',
+  (await page.locator('text=Sinkronisasi belum dikonfigurasi').count()) > 0,
+)
+const envHint = await page.locator('text=VITE_SUPABASE_URL').count()
+check('petunjuk env var ditampilkan', envHint > 0)
+await page.locator('button[aria-label="Tutup"]').first().click()
+await page.waitForTimeout(300)
+
+console.log('\n=== 13. Tombol Sinkronisasi di sidebar ===')
+const sidebarSync = page.locator('aside button:has-text("Sinkronisasi")')
+check('tombol sinkronisasi ada di sidebar', (await sidebarSync.count()) > 0)
+await sidebarSync.click()
+await page.waitForTimeout(450)
+check('panel terbuka dari sidebar', (await page.locator('text=Sinkronisasi Lintas Perangkat').count()) > 0)
+await page.locator('button[aria-label="Tutup"]').first().click()
+await page.waitForTimeout(300)
+
+console.log('\n=== 14. Data tersimpan (local-first) ===')
+await navBtn('Transaksi').click()
+await page.waitForTimeout(400)
+const persisted = await page.evaluate(() => {
+  const raw = localStorage.getItem('ft_state_v1')
+  if (!raw) return null
+  const s = JSON.parse(raw)
+  return {
+    hasTransactions: Array.isArray(s.transactions),
+    hasUpdatedAt: s.transactions?.every((t) => typeof t.updatedAt === 'number'),
+    budgetShape: typeof s.budgets?.makanan === 'object',
+  }
+})
+check('state tersimpan di localStorage', persisted !== null)
+check('transaksi punya updatedAt', persisted?.hasUpdatedAt === true)
+check('budget format sinkronisasi-aware', persisted?.budgetShape === true)
+
+console.log('\n=== 15. Ikon emoji ter-render (regresi escape JSX) ===')
 await navBtn('Dashboard').click()
 await page.waitForTimeout(400)
 const bodyText = await page.locator('body').innerText()
@@ -151,7 +194,7 @@ check('tidak ada escape unicode literal di DOM', !bodyText.includes('\\u{'), 'di
 const emojiIcons = await page.locator('span').filter({ hasText: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u }).count()
 check('ikon emoji tampil', emojiIcons > 0, `jumlah=${emojiIcons}`)
 
-console.log('\n=== 13. Error runtime ===')
+console.log('\n=== 16. Error runtime ===')
 const realPageErrors = pageErrors.filter((e) => !e.includes('Download the React DevTools'))
 check('tidak ada uncaught exception', realPageErrors.length === 0, realPageErrors.join(' | '))
 const realConsoleErrors = consoleErrors.filter(
