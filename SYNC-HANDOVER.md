@@ -1,0 +1,160 @@
+# Finish: FinTrack Sync — Sinkronisasi Lintas Perangkat ✅
+
+**Tanggal:** 2026-12-05
+**Perancangan:** `SYNC-DESIGN.md` · **Audit:** `AUDIT-SYNC-REPORT.md`
+**Repo:** https://github.com/khaisal324/fintrack · **Live:** https://khaisal324.github.io/fintrack/
+
+---
+
+## Ringkasan
+
+Sinkronisasi progress antar perangkat sudah **dibangun → diaudit → diperbaiki → di-deploy**.
+Aplikasi kini bisa **local-first**: tetap jalan penuh tanpa internet & tanpa login,
+lapis sinkronisasi cukup diaktifkan sekali lewat GitHub Secrets (±5 menit).
+
+---
+
+## 🔗 Tautan
+
+| | |
+|---|---|
+| **Repo** | https://github.com/khaisal324/fintrack |
+| **Live demo** | https://khaisal324.github.io/fintrack/ |
+| **Panduan setup** | https://github.com/khaisal324/fintrack/blob/main/supabase/README.md |
+| **Skema SQL** | https://github.com/khaisal324/fintrack/blob/main/supabase/schema.sql |
+
+---
+
+## ✅ Yang Sudah Selesai
+
+| Komponen | Detail |
+|---|---|
+| **Mesin merge** | `src/lib/merge.js` — merge per-record, bukan per-blob |
+| **Klien sync** | `src/lib/sync.js` — push/pull/realtime/heartbeat |
+| **Hook sync** | `src/hooks/useSync.js` — push/pull/status/retry/anti-loop |
+| **Badge status** | `src/components/SyncBadge.jsx` — 6 status di header |
+| **Panel sync** | `src/components/SyncPanel.jsx` — login/daftar/logout/manual sync |
+| **Skema DB** | `supabase/schema.sql` — tabel + RLS + realtime |
+| **Panduan setup** | `supabase/README.md` — 6 langkah + troubleshooting |
+| **Test sync** | `scripts/sync-test.mjs` — 52 pemeriksaan |
+
+---
+
+## 🚀 Cara Mengaktifkan Sinkronisasi (±5 menit)
+
+**Langkah 1 — Buat project Supabase**
+→ https://supabase.com/dashboard → **New project**
+Nama: `fintrack` · Region: **Singapore** (terdekat) · Password: simpan di password manager
+
+**Langkah 2 — Jalankan skema SQL**
+→ Dashboard → **SQL Editor** → **New query** → salin `supabase/schema.sql` → **Run**
+
+**Langkah 3 — Matikan "Confirm email"**
+→ **Authentication** → **Providers** → **Email** → matikan **Confirm email** → **Save**
+*(supaya pendaftaran langsung masuk, tidak kena limit email 2/jam)*
+
+**Langkah 4 — Ambil kredensial**
+→ ⚙️ **Settings** → **API** → salin **Project URL** + **anon public**
+*(JANGAN pakai `service_role`)*
+
+**Langkah 5 — GitHub Secrets**
+→ Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
+
+| Name | Value |
+|------|-------|
+| `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | `eyJhbGciOi...` |
+
+**Langkah 6 — Deploy**
+```bash
+git push origin main
+```
+→ Tunggu ±1 menit, buka https://khaisal324.github.io/fintrack/
+
+**Langkah 7 — Daftar akun**
+→ Klik badge status di kanan atas (atau tombol **Sinkronisasi** di sidebar) → **Daftar** → buat akun
+
+---
+
+## 🧪 Cara Menguji
+
+### Test 1 — Sync antar 2 perangkat
+1. Buka app di browser → daftar akun
+2. Badge berubah jadi **"Tersinkron"** (hijau)
+3. Buka app di **HP / browser lain / incognito** → masuk dengan akun yang sama
+4. Transaksi yang dibuat di perangkat pertama **otomatis muncul** di perangkat kedua ✅
+
+### Test 2 — Resolusi konflik
+1. Buka **2 tab** (atau 2 browser), login dengan akun yang sama
+2. Tab A → buat transaksi **"Uji A"** → tunggu badge hijau
+3. Tab B → buat transaksi **"Uji B"** → tunggu badge hijau
+4. Refresh tab A → **"Uji A" dan "Uji B" sama-sama ada** (tidak ada yang hilang) ✅
+5. Tab B → hapus **"Uji B"** → refresh tab A → **"Uji B" tetap hilang** ✅
+
+### Test 3 — Mode offline
+1. Matikan internet (DevTools → Network → Offline)
+2. Tetap bisa catat transaksi ✅ (data aman di LocalStorage)
+3. Nyalakan internet → otomatis terkirim ke server ✅
+
+---
+
+## 📊 Bukti Kualitas
+
+| Metrik | Hasil |
+|--------|-------|
+| Lint (oxlint, 27 file) | **0 warning / 0 error** |
+| Test logika sinkronisasi | **52 / 52** |
+| Test logika inti | **90 / 90** |
+| Test UI end-to-end (live URL) | **40 / 40** |
+| Error runtime | 0 |
+| CI workflow | ✅ success |
+| Deploy workflow | ✅ success |
+
+### Temuan audit yang sudah diperbaiki
+| Level | Temuan |
+|---|---|
+| 🔴 Kritis | `normalizeShape(null)` crash · budget selalu Rp 0 · format budget tidak kompatibel lama · **potensi infinite loop push** |
+| 🟡 Sedang | `stateEquals` order-sensitive · tie-break `updatedAt` tidak konsisten · referensi file salah · listener effect menumpuk |
+| 🟢 Minor | import tak terpakai · recursive callback init · ekspektasi test usang |
+
+Detail lengkap: `AUDIT-SYNC-REPORT.md`
+
+---
+
+## ⚠️ Batasan yang Diketahui
+
+| Batasan | Catatan |
+|---|---|
+| Project Supabase free bisa di-**pause** setelah 7 hari idle | App kirim heartbeat harian; kalau terlanjur paused → Dashboard → **Restore** |
+| Belum ada **backup otomatis** di server | Export JSON manual tetap tersedia |
+| Email reset password kena limit 2 jam | Perlu SMTP sendiri |
+| `updatedAt` bergantung jam perangkat | Jam meleset jauh bisa memicu konflik |
+| Tombstone menunda penghapusan fisik | Di-prune otomatis setelah 30 hari |
+
+---
+
+## 💡 Saran Further
+
+1. **Validasi manual 2 perangkat** setelah setup Supabase (panduan di atas)
+2. **Transaksi berulang** (sewa, langganan) otomatis jadi transaksi
+3. **Push notification** via Realtime untuk progres target
+4. **Multi-anggaran** (rumah tangga vs pribadi terpisah)
+5. **Code-split Recharts** — bundle masih 771 KB (gzip 221 KB)
+
+---
+
+## ✅ Definition of Done — Terpenuhi
+
+- [x] Perancangan disetujui user (Gate 1)
+- [x] Sistem dibangun sesuai perancangan (17/17 item)
+- [x] Audit dilakukan & dilaporkan (Gate 2) — 11 temuan, semuanya diperbaiki
+- [x] 52 + 90 + 40 test lulus, lint bersih, build sukses, 0 error runtime
+- [x] Handover + panduan setup lengkap
+- [x] Ter-deploy ke GitHub Pages & live terverifikasi
+- [x] **Siap dipakai — tinggal isi 2 GitHub Secrets untuk mengaktifkan sinkronisasi**
+
+---
+
+**Silakan coba.** Kalau ada yang ingin diubah atau ditambah fiturnya, bilang saja —
+untuk perubahan signifikan saya kembali ke Tahap 1 (Perancangan) dulu sesuai skill
+`design-build-audit-finish`.

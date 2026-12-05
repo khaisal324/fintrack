@@ -120,7 +120,8 @@ export function SyncPanel({
             </p>
             <ul className="mt-2 list-inside list-disc space-y-0.5 font-mono text-[11px]">
               <li>VITE_SUPABASE_URL=https://xxxx.supabase.co</li>
-              <li>VITE_SUPABASE_ANON_KEY=eyJ...</li>
+              <li>VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...</li>
+              <li className="opacity-70">(atau VITE_SUPABASE_ANON_KEY=eyJ...)</li>
             </ul>
             <p className="mt-2">
               Panduan lengkap ada di folder <code className="font-mono">supabase/</code> pada repo

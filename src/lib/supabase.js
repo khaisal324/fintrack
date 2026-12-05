@@ -1,13 +1,28 @@
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+/**
+ * Perubahan Supabase 2026: key `anon` & `service_role` mulai deprecated,
+ * digantikan publishable key (`sb_publishable_...`) & secret key
+ * (`sb_secret_...`). Keduanya bisa dipakai berdampingan.
+ *
+ * Karena itu kita menerima DUA nama env var:
+ *   - VITE_SUPABASE_PUBLISHABLE_KEY  (preferensi — key baru)
+ *   - VITE_SUPABASE_ANON_KEY         (fallback — key legacy)
+ */
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const legacyAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+const anonKey = publishableKey || legacyAnonKey
 
 /**
  * Apakah sinkronisasi sudah dikonfigurasi.
  * Kalau belum, aplikasi tetap berjalan penuh dalam mode lokal (local-first).
  */
 export const isSupabaseConfigured = Boolean(url && anonKey)
+
+/** Key yang dipakai: 'publishable' | 'anon' | null */
+export const keyKind = publishableKey ? 'publishable' : legacyAnonKey ? 'anon' : null
 
 /** Klien Supabase, atau null bila env var belum diisi. */
 export const supabase = isSupabaseConfigured ? createClient(url, anonKey, {
@@ -19,7 +34,6 @@ export const supabase = isSupabaseConfigured ? createClient(url, anonKey, {
 }) : null
 
 export const SUPABASE_URL = url || ''
-export const SUPABASE_ANON_KEY = anonKey || ''
 
 /**
  * Pesan error yang lebih ramah untuk errno Supabase yang sering muncul.
@@ -40,6 +54,9 @@ export function friendlyAuthError(err) {
   }
   if (/Unable to validate email|invalid email/i.test(msg)) {
     return 'Format email tidak valid.'
+  }
+  if (/Invalid API key|API key/i.test(msg)) {
+    return 'API key tidak dikenali. Pastikan key yang dipakai adalah publishable/anon key (bukan secret key).'
   }
   if (/Failed to fetch|NetworkError|network/i.test(msg)) {
     return 'Tidak bisa menghubungi server. Periksa koneksi internetmu.'

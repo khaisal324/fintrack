@@ -45,6 +45,8 @@ jobs:
           # Kosongkan bila sinkronisasi belum dikonfigurasi —
           # aplikasi tetap berjalan penuh dalam mode lokal.
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          # Mendukung key baru (publishable) maupun key legacy (anon).
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Setup Pages

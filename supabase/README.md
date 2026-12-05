@@ -13,7 +13,7 @@ berfungsi, data tersimpan di browser, hanya tidak tersinkron antar perangkat.
 | 1 | Buat akun & project Supabase | supabase.com | 2 menit |
 | 2 | Jalankan skema SQL | Supabase Dashboard → SQL Editor | 1 menit |
 | 3 | Matikan "Confirm email" | Supabase Dashboard → Authentication | 30 detik |
-| 4 | Ambil URL + anon key | Supabase Dashboard → Project Settings | 30 detik |
+| 4 | Ambil URL + publishable key | Dashboard → **Connect** atau ⚙️ Settings → **API Keys** | 30 detik |
 | 5 | Tambahkan GitHub Secrets | GitHub → Settings → Secrets | 1 menit |
 | 6 | Push & tunggu deploy | Terminal | 1 menit |
 
@@ -62,18 +62,46 @@ Dengan ini, pendaftaran langsung menghasilkan sesi login (tidak perlu klik link 
 
 ---
 
-## Langkah 4 — Ambil URL & Anon Key
+## Langkah 4 — Ambil URL & API Key
 
-1. Dashboard → ikon **⚙️ Settings** (kiri bawah) → **API**
-2. Salin dua nilai ini:
+### Di mana mencarinya
 
-| Nama di Dashboard | Nama environment variable |
-|---|---|
-| **Project URL** | `VITE_SUPABASE_URL` |
-| **anon public** | `VITE_SUPABASE_ANON_KEY` |
+Ada **2 cara**, pilih yang mana saja:
 
-> **Penting:** Yang dipakai adalah **anon public** key, **bukan** `service_role` key.
-> `service_role` NEVER boleh masuk ke kode frontend — ia bisa mengabaikan RLS.
+**Cara A — lewat tombol "Connect" (paling cepat)**
+1. Di Dashboard project kamu, klik tombol **Connect** (biasanya pojok kiri atas)
+2. Pilih framework **React** atau **Vite**
+3. Muncul kotak berisi **Project URL** + **publishable key** — siap pakai
+
+**Cara B — lewat menu Settings**
+1. Sidebar kiri bawah → ikon **⚙️ Settings** → **API Keys**
+   *(menu ini dulunya bernama "API" saja — sudah berubah di 2026)*
+2. Di tab **"Publishable and secret API keys"**, salin:
+   - **Project URL** → `VITE_SUPABASE_URL`
+   - **Publishable key** (`sb_publishable_...`) → `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+> **Kalau project kamu masih pakai key lama**, buka tab **Legacy API keys**
+> (URL: `/settings/api-keys/legacy`) dan pakai **anon public** (`eyJ...`) →
+> `VITE_SUPABASE_ANON_KEY`. **Keduanya sama-sama berfungsi.**
+
+### Kalau belum ada publishable key
+
+Kalau di halaman itu kamu cuma lihat tombol **"Create new API keys"**, berarti
+project kamu masih key lama. Klik tombol tersebut — aman, karena:
+- Menambah publishable key **di samping** key lama (key lama tetap jalan)
+- Tidak ada yang dinonaktifkan, jadi bisa balik ke key lama kapan saja
+
+### ⚠️ Yang TIDAK boleh dipakai
+
+| Key | Boleh di frontend? | Kenapa |
+|---|---|---|
+| **publishable** (`sb_publishable_...`) | ✅ **YA** | Sengaja dibuat publik; RLS yang melindungi |
+| **anon** (`eyJ...`, legacy) | ✅ YA | Sama — rendah privilege, hormati RLS |
+| **secret** (`sb_secret_...`) | ❌ **JANGAN** | Mengabaikan RLS, akses penuh |
+| **service_role** (`eyJ...`, legacy) | ❌ **JANGAN** | Sama — bisa baca/hapus semua data |
+
+> Kalau kamu tanpa sengaja pernah menaruh `service_role` key di frontend,
+> **segera rotasi** key-nya di halaman yang sama.
 
 ---
 
@@ -86,7 +114,10 @@ Dengan ini, pendaftaran langsung menghasilkan sesi login (tidak perlu klik link 
 | Name | Value |
 |------|-------|
 | `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | `eyJhbGciOi...` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` |
+
+> Kalau kamu pakai key **legacy** (`eyJ...`), pakai nama secret
+> `VITE_SUPABASE_ANON_KEY` — aplikasinya mengenali keduanya.
 
 4. Klik **Add secret** untuk masing-masing.
 
@@ -129,7 +160,9 @@ Buat file `.env.local` di root project:
 
 ```bash
 VITE_SUPABASE_URL=https://xxxx.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# (atau, untuk key legacy:)
+# VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
 ```
 
 Lalu `npm run dev`. File `.env*` sudah masuk `.gitignore` sehingga tidak ter-commit.
@@ -140,8 +173,8 @@ Lalu `npm run dev`. File `.env*` sudah masuk `.gitignore` sehingga tidak ter-com
 
 | Item | Status |
 |------|--------|
-| `anon public` key di frontend | ✅ **Aman** — RLS membatasi akses ke data sendiri |
-| `service_role` key | ❌ **Jangan pernah** masuk frontend |
+| `publishable` / `anon public` key di frontend | ✅ **Aman** — RLS membatasi akses ke data sendiri |
+| `secret` / `service_role` key | ❌ **Jangan pernah** masuk frontend |
 | Row Level Security | ✅ Aktif (dari `schema.sql`) |
 | HTTPS | ✅ Otomatis (GitHub Pages + Supabase) |
 | Password user | ✅ Dihandle Supabase Auth (hash + salted) |
@@ -171,3 +204,5 @@ Lalu `npm run dev`. File `.env*` sudah masuk `.gitignore` sehingga tidak ter-com
 | Tidak ada perubahan antar perangkat | Realtime belum aktif → pastikan `supabase_realtime` publication berisi tabel `profiles` (dicek di `schema.sql`) |
 | Data tidak muncul setelah login | Tekan **"Sinkronkan Sekarang"** di panel sinkronisasi |
 | Error "Failed to fetch" | Koneksi internet bermasalah — app tetap jalan normal secara lokal |
+| Error "Invalid API key" | Salah pilih key — pastikan bukan `secret`/`service_role` |
+| Badge "Mode Lokal" padahal Secret sudah diisi | Secret-nya salah nama — pakai `VITE_SUPABASE_PUBLISHABLE_KEY` (atau `VITE_SUPABASE_ANON_KEY` untuk key legacy) |

@@ -80,8 +80,8 @@ di-*overwrite*, transaksi yang kamu catat di HP saat PC sedang offline akan **hi
 ```bash
 # 1. Buat project di https://supabase.com/dashboard
 # 2. Jalankan supabase/schema.sql di SQL Editor
-# 3. Ambil URL + anon key dari Settings → API
-# 4. Simpan sebagai GitHub Secret: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+# 3. Ambil URL + publishable key dari Dashboard → Connect, atau ⚙️ Settings → API Keys
+# 4. Simpan sebagai GitHub Secret: VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 git push origin main   # deploy otomatis
 ```
 
@@ -89,12 +89,15 @@ Untuk development lokal, buat `.env.local`:
 
 ```
 VITE_SUPABASE_URL=https://xxxx.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-> 🔐 **Keamanan:** yang dipakai adalah **anon public** key — aman untuk app publik karena
-> **Row Level Security** membatasi akses ke baris milik user sendiri. **Jangan pernah**
-> menaruh `service_role` key di frontend.
+> **Key legacy** (`anon`, format `eyJ...`) juga didukung — pakai nama env var
+> `VITE_SUPABASE_ANON_KEY` sebagai gantinya.
+
+> 🔐 **Keamanan:** yang dipakai adalah **publishable** / **anon public** key — aman untuk
+> app publik karena **Row Level Security** membatasi akses ke baris milik user sendiri.
+> **Jangan pernah** menaruh `secret` / `service_role` key di frontend.
 
 ---
 
