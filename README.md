@@ -1,8 +1,15 @@
 # FinTrack — Finance Tracker dengan Preset Pengelolaan Uang
 
+[![Live Demo](https://img.shields.io/badge/demo-live%20di%20GitHub%20Pages-178663)](https://khaisal324.github.io/fintrack/)
+[![CI](https://github.com/khaisal324/fintrack/actions/workflows/ci.yml/badge.svg)](https://github.com/khaisal324/fintrack/actions/workflows/ci.yml)
+[![Deploy](https://github.com/khaisal324/fintrack/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/khaisal324/fintrack/actions/workflows/deploy-pages.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-178663)](LICENSE)
+
 Aplikasi pengelola keuangan pribadi (Bahasa Indonesia) yang tidak hanya **mencatat**,
 tetapi juga **membimbing** cara mengalokasikan uang lewat preset pengelolaan uang
 bawaan. Dibangun dengan React 19 + Vite + Tailwind CSS + Recharts.
+
+**🔗 Coba langsung:** https://khaisal324.github.io/fintrack/
 
 ![Dashboard FinTrack](screenshots/dashboard.png)
 
@@ -10,8 +17,14 @@ bawaan. Dibangun dengan React 19 + Vite + Tailwind CSS + Recharts.
 
 ## 🚀 Menjalankan Aplikasi
 
+**Opsi 1 — Langsung coba di browser (tanpa install):**
+👉 **https://khaisal324.github.io/fintrack/**
+
+**Opsi 2 — Jalankan lokal:**
+
 ```bash
-cd finance-tracker
+git clone https://github.com/khaisal324/fintrack.git
+cd fintrack
 npm install
 npm run dev
 ```
@@ -26,8 +39,8 @@ Perintah lain:
 | `npm run build` | Build produksi ke folder `dist/` |
 | `npm run preview` | Menjalankan hasil build produksi |
 | `npm run lint` | Linter (oxlint) |
-| `node scripts/audit-check.mjs` | 89 pemeriksaan logika inti (perhitungan budget, preset, format) |
-| `node scripts/ui-test.mjs` | 31 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
+| `npm test` | 89 pemeriksaan logika inti (perhitungan budget, preset, format) |
+| `npm run test:ui` | 31 pemeriksaan UI end-to-end (butuh `npx playwright install chromium` dulu) |
 
 > Data disimpan di **LocalStorage** browser — tidak ada server, tidak ada akun.
 > Gunakan **Export JSON** secara berkala sebagai cadangan.
@@ -86,6 +99,9 @@ finance-tracker/
 ├── index.html
 ├── vite.config.js
 ├── tailwind.config.js
+├── .github/workflows/
+│   ├── ci.yml               # lint + test + build otomatis tiap push
+│   └── deploy-pages.yml     # deploy otomatis ke GitHub Pages
 ├── scripts/
 │   ├── audit-check.mjs      # 89 test logika inti
 │   └── ui-test.mjs          # 31 test UI end-to-end
@@ -145,4 +161,6 @@ finance-tracker/
 
 ## 📜 Lisensi
 
-MIT
+MIT — lihat [LICENSE](LICENSE).
+
+Dibuat oleh [Khaisal Pratama](https://github.com/khaisal324).
